@@ -11,7 +11,8 @@ cd DATN_NguyenPhuocThinh_1150070040
 
 - `main`: đầy đủ code + `word/` (báo cáo, slide, draw.io) + `context/`.
 - `source-code-datn`: chỉ source code (bản nộp GVHD). Không merge ngược vào `main`.
-- Không có trong repo (phải chép tay nếu cần): `mp3/`, file `.zip` nộp bài, backup DB `.bak` (`E:\SQL Server\...\Backup\SmartBusDb_*.bak`), `.env.local`, user-secrets.
+- `db_backup/SmartBusDb_20261129.bak`: backup DB máy cũ ngày 29/11/2026 (đã `RESTORE VERIFYONLY` hợp lệ).
+- Không có trong repo (phải chép tay): **`secrets.json`** (user-secrets, chứa khóa ký vé, JWT, Cloudinary), `mp3/`, file `.zip` nộp bài, `Client/.env.local`.
 
 ## 2. Cài công cụ (Windows)
 
@@ -25,6 +26,26 @@ cd DATN_NguyenPhuocThinh_1150070040
 | Redis | tùy chọn, không có thì đọc thẳng SQL Server |
 
 ## 3. Database
+
+### Cách A (khuyên dùng): restore dữ liệu máy cũ từ `db_backup/SmartBusDb_20261129.bak`
+
+Giữ nguyên tài khoản đã xác thực, thẻ miễn phí, lượt đi, nhật ký soát vé của máy cũ.
+
+1. **Chép `secrets.json` của máy cũ trước** (không có trong Git, chép tay qua USB/Drive riêng) vào:
+   `%APPDATA%\Microsoft\UserSecrets\1b22e6fb-5da0-406f-98d0-8b8b35e2e4e6\secrets.json`
+   Thiếu file này thì vé cũ báo sai chữ ký/không giải mã được TOTP.
+2. **Không chạy `tools/SmartBus.KeySetup`** (nó tạo khóa mới, lệch với dữ liệu cũ).
+3. Restore (đổi `<REPO>` và thư mục DATA cho đúng máy mới; logical name là `SmartBusDb` và `SmartBusDb_log`):
+   ```powershell
+   sqlcmd -S localhost -E -C -b -Q "RESTORE DATABASE SmartBusDb FROM DISK=N'<REPO>\db_backup\SmartBusDb_20261129.bak' WITH REPLACE, MOVE N'SmartBusDb' TO N'<DATA>\SmartBusDb.mdf', MOVE N'SmartBusDb_log' TO N'<DATA>\SmartBusDb_log.ldf'"
+   ```
+   - `<DATA>` là thư mục dữ liệu SQL Server máy mới, ví dụ `C:\Program Files\Microsoft SQL Server\MSSQL15.MSSQLSERVER\MSSQL\DATA`.
+   - Nếu báo "Access is denied": chép `.bak` vào thư mục Backup mặc định của SQL Server rồi restore từ đó.
+   - Cần SQL Server 2019 (15.x) trở lên (backup tạo từ 15.0.2200).
+4. Nếu SQL Server máy mới không phải `localhost`, sửa `ConnectionStrings:DefaultConnection` trong `secrets.json`.
+5. Bỏ qua Cách B và mục 4, sang mục 5.
+
+### Cách B: dựng DB sạch từ script (không cần `secrets.json` cũ)
 
 Chạy từ gốc repo, theo đúng thứ tự (05, 07, 08 cần `-I`; **chạy lại 05 sau 08**):
 
@@ -47,9 +68,8 @@ sqlcmd -S $S -E -C -b -I -f i:65001 -d SmartBusDb -i "Server/Database/05_seed_ch
   ```powershell
   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost\SQLEXPRESS;Database=SmartBusDb;Trusted_Connection=True;TrustServerCertificate=True" --project Server
   ```
-- Muốn dùng lại dữ liệu máy cũ thì restore file `.bak`, nhưng phải chép kèm user-secrets của máy cũ (mục 4), nếu không chữ ký/TOTP của vé cũ sẽ không xác minh được.
 
-## 4. Khóa bảo mật (user-secrets)
+## 4. Khóa bảo mật (user-secrets) — chỉ cho Cách B
 
 ```powershell
 dotnet run --project tools/SmartBus.KeySetup
@@ -95,7 +115,7 @@ npx expo start
 | Nhân viên soát vé | `soatve01@smartbus.vn` |
 | Hành khách | `thinh@smartbus.vn` |
 
-QR xe demo: `11111111-1111-1111-1111-111111111111`. Trên DB mới dựng từ script, `thinh@smartbus.vn` có thể chưa xác thực định danh/chưa có thẻ miễn phí như máy cũ → xác thực lại trong app (Hồ sơ cá nhân → Xác thực VNeID).
+QR xe demo: `11111111-1111-1111-1111-111111111111`. Nếu dựng theo Cách B (script), `thinh@smartbus.vn` có thể chưa xác thực định danh/chưa có thẻ miễn phí như máy cũ → xác thực lại trong app (Hồ sơ cá nhân → Xác thực VNeID).
 
 ## 8. Kiểm tra sau khi dựng
 

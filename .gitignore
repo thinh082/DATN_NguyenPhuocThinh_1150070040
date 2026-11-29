@@ -27,3 +27,4 @@ secrets.json
 .env.*
 !.env.example
 
+!db_backup/*.bak
