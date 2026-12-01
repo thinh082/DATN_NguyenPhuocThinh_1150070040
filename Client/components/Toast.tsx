@@ -2,7 +2,7 @@ import { useSyncExternalStore, type JSX } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors } from '../constants/colors';
 import { dismissToast, getToasts, subscribe, type ToastType } from '../services/toastStore.mjs';
-import { headerInset, Icon, type IconName } from './MobileUi';
+import { headerInset, Icon, type IconName } from './MobilePrimitives';
 
 export { showToast, type ToastType } from '../services/toastStore.mjs';
 

@@ -1,16 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
 import { Colors } from '../constants/colors';
+import { footerInset, headerInset, Icon, type IconName } from './MobilePrimitives';
+import { ToastViewport } from './Toast';
 
-export const headerInset = Platform.select({ android: StatusBar.currentHeight ?? 24, ios: 54, default: 16 });
-export const footerInset = Platform.select({ android: 48, ios: 34, default: 0 });
-
-export type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-export function Icon({ name, color = Colors.primary, size = 20 }: { name: IconName; color?: string; size?: number }) {
-  return <Ionicons name={name} color={color} size={size} accessible={false} importantForAccessibility="no" />;
-}
+export { footerInset, headerInset, Icon, type IconName } from './MobilePrimitives';
 
 export function BrandHeader() {
   return (
@@ -112,6 +106,7 @@ export function SelectField({ label, icon, placeholder, options, value, onChange
             }}
           />
         </View>
+        <ToastViewport />
       </Modal>
     </View>
   );
