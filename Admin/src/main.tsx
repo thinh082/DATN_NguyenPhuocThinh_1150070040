@@ -1713,7 +1713,16 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={save}>
+            <form
+              onSubmit={save}
+              onInvalid={page === 'users' && !editing.id ? (e) => {
+                if (e.target instanceof HTMLInputElement && e.target.validity.valueMissing) {
+                  e.preventDefault();
+                  e.currentTarget.querySelector<HTMLInputElement>('input:invalid')?.focus();
+                  showToast('Cần họ tên và mật khẩu ít nhất 8 ký tự.', 'error');
+                }
+              } : undefined}
+            >
               <div className="form-grid">
                 {section.fields
                   .filter((f) => !(page === 'users' && editing.id && f.key === 'matKhau'))
