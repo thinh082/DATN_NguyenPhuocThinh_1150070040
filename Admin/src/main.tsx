@@ -34,6 +34,8 @@ import {
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { paginate } from './pagination';
+import { Pagination } from './TablePagination';
 import { showToast, ToastViewport } from './Toast';
 import './style.css';
 
@@ -1336,6 +1338,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [pageNo, setPageNo] = useState(1);
   const [editing, setEditing] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const [newTrip, setNewTrip] = useState(false);
@@ -1356,6 +1359,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
 
   useEffect(() => {
     setSearch('');
+    setPageNo(1);
     setEditing(null);
     void load();
   }, [load]);
@@ -1363,6 +1367,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
   const filtered = rows.filter((r) =>
     Object.values(r).some((v) => String(v ?? '').toLocaleLowerCase('vi').includes(search.toLocaleLowerCase('vi')))
   );
+  const paged = paginate(filtered, pageNo);
 
   async function action(path: string, payload: unknown) {
     try {
@@ -1479,7 +1484,10 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
               <Search size={16} />
               <input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPageNo(1);
+                }}
                 placeholder="Tìm trong danh sách..."
               />
             </div>
@@ -1502,7 +1510,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row, i) => (
+              {paged.items.map((row, i) => (
                 <tr key={row.id ?? row.maVe ?? i}>
                   {section.columns.map(([key]) => (
                     <td key={key}>
@@ -1645,6 +1653,19 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
               ))}
             </tbody>
           </table>
+          {!loading && (
+            <Pagination
+              page={paged.page}
+              totalPages={paged.totalPages}
+              from={paged.from}
+              to={paged.to}
+              total={filtered.length}
+              onChange={(page) => {
+                setPageNo(page);
+                document.querySelector('.table-panel')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+              }}
+            />
+          )}
           {!loading && !filtered.length && (
             <div className="empty">
               <section.icon size={23} />
