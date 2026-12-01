@@ -34,7 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { ToastViewport } from './Toast';
+import { showToast, ToastViewport } from './Toast';
 import './style.css';
 
 type Row = Record<string, any>;
@@ -449,7 +449,7 @@ async function downloadCsv(loai: string) {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
     if (!res.ok) {
-      alert('Không thể xuất tệp CSV.');
+      showToast('Không thể xuất tệp CSV.', 'error');
       return;
     }
     const blob = await res.blob();
@@ -458,9 +458,10 @@ async function downloadCsv(loai: string) {
     a.href = url;
     a.download = `smartbus_${loai}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+    showToast('Đã xuất tệp CSV.', 'success');
     window.URL.revokeObjectURL(url);
   } catch (err: any) {
-    alert(err.message || 'Lỗi khi tải tệp CSV');
+    showToast(err.message || 'Lỗi khi tải tệp CSV', 'error');
   }
 }
 
@@ -476,14 +477,14 @@ async function xemMinhChung(duongDan: string) {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
     if (!res.ok) {
-      alert(`Không thể mở tệp minh chứng (HTTP ${res.status}).`);
+      showToast(`Không thể mở tệp minh chứng (HTTP ${res.status}).`, 'error');
       return;
     }
     const blob = await res.blob();
     const objectUrl = window.URL.createObjectURL(blob);
     window.open(objectUrl, '_blank');
   } catch (err: any) {
-    alert(err.message || 'Lỗi khi mở tệp minh chứng.');
+    showToast(err.message || 'Lỗi khi mở tệp minh chứng.', 'error');
   }
 }
 
@@ -517,7 +518,6 @@ function downloadQrPng(bienSo: string) {
 function NewTrip({ close, done }: { close: () => void; done: () => void }) {
   const [routes, setRoutes] = useState<Row[]>([]);
   const [vehicles, setVehicles] = useState<Row[]>([]);
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -526,7 +526,7 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
         setRoutes(r);
         setVehicles(v.filter((x) => x.trangThai));
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => showToast(e.message, 'error'));
   }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -534,16 +534,16 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
     const form = new FormData(e.currentTarget);
     try {
       setBusy(true);
-      setError('');
       await post('/api/Admin/chuyen-xe', {
         loTrinhId: Number(form.get('loTrinhId')),
         xeBuytId: Number(form.get('xeBuytId')),
         gioKhoiHanhDuKien: new Date(String(form.get('start'))).toISOString(),
         gioKetThucDuKien: new Date(String(form.get('end'))).toISOString(),
       });
+      showToast('Đã tạo chuyến xe.', 'success');
       done();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tạo được chuyến.');
+      showToast(err instanceof Error ? err.message : 'Không tạo được chuyến.', 'error');
     } finally {
       setBusy(false);
     }
@@ -561,7 +561,6 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
             <X size={18} />
           </button>
         </div>
-        {error && <div className="error">{error}</div>}
         <form onSubmit={submit}>
           <div className="form-grid">
             <label>
@@ -621,7 +620,6 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
   const [hieuLucDen, setHieuLucDen] = useState('');
   const [selectedStops, setSelectedStops] = useState<Row[]>([]);
   const [stopToAdd, setStopToAdd] = useState<number | ''>('');
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -630,7 +628,7 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
         setTuyens(tList.filter((x) => x.trangThai));
         setAllStops(sList.filter((x) => x.trangThai));
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => showToast(e.message, 'error'));
   }, []);
 
   function handleAddStop() {
@@ -638,7 +636,7 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
     const stop = allStops.find((s) => s.id === Number(stopToAdd));
     if (!stop) return;
     if (selectedStops.some((s) => s.id === stop.id)) {
-      alert('Trạm dừng này đã có trong lộ trình.');
+      showToast('Trạm dừng này đã có trong lộ trình.', 'warning');
       return;
     }
     setSelectedStops([...selectedStops, stop]);
@@ -661,21 +659,20 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!tuyenId) {
-      setError('Vui lòng chọn tuyến xe.');
+      showToast('Vui lòng chọn tuyến xe.', 'warning');
       return;
     }
     if (!tenLoTrinh.trim()) {
-      setError('Vui lòng nhập tên lộ trình.');
+      showToast('Vui lòng nhập tên lộ trình.', 'warning');
       return;
     }
     if (selectedStops.length < 2) {
-      setError('Lộ trình phải có tối thiểu 2 trạm dừng.');
+      showToast('Lộ trình phải có tối thiểu 2 trạm dừng.', 'warning');
       return;
     }
 
     try {
       setBusy(true);
-      setError('');
       await post('/api/Admin/lo-trinh', {
         tuyenXeId: Number(tuyenId),
         chieu,
@@ -684,9 +681,10 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
         hieuLucDen: hieuLucDen ? new Date(hieuLucDen).toISOString() : null,
         danhSachTramId: selectedStops.map((s) => s.id),
       });
+      showToast('Đã tạo lộ trình.', 'success');
       done();
     } catch (err: any) {
-      setError(err.message || 'Không thể tạo lộ trình.');
+      showToast(err.message || 'Không thể tạo lộ trình.', 'error');
     } finally {
       setBusy(false);
     }
@@ -704,7 +702,6 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
             <X size={18} />
           </button>
         </div>
-        {error && <div className="error">{error}</div>}
         <form onSubmit={submit}>
           <div className="form-grid">
             <label>
@@ -866,12 +863,11 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
 
 function ViewPatternModal({ patternId, close }: { patternId: number; close: () => void }) {
   const [data, setData] = useState<Row | null>(null);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     api<Row>(`/api/Admin/lo-trinh/${patternId}`)
       .then(setData)
-      .catch((e) => setError(e.message));
+      .catch((e) => showToast(e.message, 'error'));
   }, [patternId]);
 
   return (
@@ -886,7 +882,6 @@ function ViewPatternModal({ patternId, close }: { patternId: number; close: () =
             <X size={18} />
           </button>
         </div>
-        {error && <div className="error">{error}</div>}
         {data && (
           <div>
             <div style={{ display: 'flex', gap: 16, marginBottom: 16, fontSize: 12, color: '#64748B' }}>
@@ -952,13 +947,11 @@ function format(value: unknown, key = ''): string {
 function Login({ onLogin }: { onLogin: (name: string) => void }) {
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    setError('');
     try {
       const result = await api<Row>('/api/XacThuc/dang-nhap', {
         method: 'POST',
@@ -970,7 +963,7 @@ function Login({ onLogin }: { onLogin: (name: string) => void }) {
       sessionStorage.setItem('smartbus_admin_name', result.nguoiDung.hoTen);
       onLogin(result.nguoiDung.hoTen);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể đăng nhập.');
+      showToast(e instanceof Error ? e.message : 'Không thể đăng nhập.', 'error');
     } finally {
       setBusy(false);
     }
@@ -1010,7 +1003,6 @@ function Login({ onLogin }: { onLogin: (name: string) => void }) {
           <span className="eyebrow">TRUNG TÂM ĐIỀU HÀNH</span>
           <h2>Chào mừng trở lại</h2>
           <p>Đăng nhập để tiếp tục quản lý hệ thống.</p>
-          {error && <div className="error">{error}</div>}
           <label>
             Tài khoản
             <input
@@ -1050,11 +1042,9 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
   const [alerts, setAlerts] = useState<Row[]>([]);
   const [range, setRange] = useState<'today' | '7days' | '30days'>('30days');
   const [tuyenId, setTuyenId] = useState<string>('');
-  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     try {
-      setError('');
       let tuNgay: string;
       const now = new Date();
       if (range === 'today') {
@@ -1080,7 +1070,7 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
       setAlerts(c);
       setTuyens(tList);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không tải được dữ liệu.');
+      showToast(e instanceof Error ? e.message : 'Không tải được dữ liệu.', 'error');
     }
   }, [range, tuyenId]);
 
@@ -1205,7 +1195,6 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
 
       <div className="metrics">
         {metrics.map((m) => (
@@ -1346,7 +1335,6 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
   const section = sections[page];
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1359,9 +1347,8 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
     setLoading(true);
     try {
       setRows(await api<Row[]>(section.endpoint));
-      setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không tải được dữ liệu.');
+      showToast(e instanceof Error ? e.message : 'Không tải được dữ liệu.', 'error');
     } finally {
       setLoading(false);
     }
@@ -1381,9 +1368,10 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
     try {
       setBusy(true);
       await post(path, payload);
+      showToast('Đã cập nhật.', 'success');
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể lưu dữ liệu.');
+      showToast(e instanceof Error ? e.message : 'Không thể lưu dữ liệu.', 'error');
     } finally {
       setBusy(false);
     }
@@ -1407,10 +1395,11 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
     try {
       setBusy(true);
       await post(section.save, payload);
+      showToast('Đã lưu thành công.', 'success');
       setEditing(null);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không thể lưu dữ liệu.');
+      showToast(e instanceof Error ? e.message : 'Không thể lưu dữ liệu.', 'error');
     } finally {
       setBusy(false);
     }
@@ -1475,7 +1464,6 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
 
       <section className="panel table-panel">
         <div className="table-toolbar">
