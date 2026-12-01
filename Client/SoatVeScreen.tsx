@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -22,6 +21,7 @@ import { Colors } from './constants/colors';
 import { dienGiaiLyDo } from './constants/lyDoSoatVe';
 import { useKetNoiMayChu } from './services/ketNoi';
 import { headerInset, Icon } from './components/MobileUi';
+import { showToast, ToastViewport } from './components/Toast';
 import { apiClient } from './services/api';
 import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi } from './services/khoSoatVe';
 import type { GoiKiemTra } from './services/soatVeOffline.mjs';
@@ -312,13 +312,13 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   // Tra cứu khẩn cấp (Online)
   async function xuLyTraCuu() {
     if (isOffline) {
-      Alert.alert('Chế độ ngoại tuyến', 'Chức năng tra cứu khẩn cấp theo CCCD/SĐT yêu cầu kết nối mạng trực tuyến.');
+      showToast('Chức năng tra cứu khẩn cấp theo CCCD/SĐT yêu cầu kết nối mạng trực tuyến.', 'warning');
       return;
     }
     if (!pack) return;
     const kw = lookupKeyword.trim();
     if (!kw) {
-      Alert.alert('Thông báo', 'Vui lòng nhập số CCCD (12 chữ số) hoặc số điện thoại.');
+      showToast('Vui lòng nhập số CCCD (12 chữ số) hoặc số điện thoại.', 'warning');
       return;
     }
     const isCccd = /^\d{12}$/.test(kw);
@@ -335,10 +335,10 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       if (res.data.statusCode === 200) {
         setLookupResult(res.data.data);
       } else {
-        Alert.alert('Kết quả', res.data.message || 'Không tìm thấy dữ liệu.');
+        showToast(res.data.message || 'Không tìm thấy dữ liệu.', 'warning');
       }
     } catch (e: any) {
-      Alert.alert('Lỗi tra cứu', e.message || 'Không thể kết nối đến máy chủ.');
+      showToast(e.message || 'Không thể kết nối đến máy chủ.', 'error');
     } finally {
       setLookupLoading(false);
     }
@@ -359,18 +359,18 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
 
       if (res.data.statusCode === 200 && res.data.data.hopLe) {
         try { await successSound.seekTo(0); successSound.play(); } catch {}
-        Alert.alert('Thành công', 'Đã ghi nhận lượt đi hợp lệ cho hành khách!');
+        showToast('Đã ghi nhận lượt đi hợp lệ cho hành khách!', 'success');
         setMessage(`Xác nhận thủ công thành công vé ${maVe.slice(0, 8)}...`);
         setLookupModal(false);
         setLookupResult(null);
         setLookupKeyword('');
       } else {
         try { await failureSound.seekTo(0); failureSound.play(); } catch {}
-        Alert.alert('Từ chối lượt đi', res.data.data?.thongBao || res.data.message || 'Vé không hợp lệ');
+        showToast(res.data.data?.thongBao || res.data.message || 'Vé không hợp lệ', 'error');
       }
     } catch (e: any) {
       try { await failureSound.seekTo(0); failureSound.play(); } catch {}
-      Alert.alert('Lỗi xác nhận', e.message || 'Không thể xác nhận lượt đi.');
+      showToast(e.message || 'Không thể xác nhận lượt đi.', 'error');
     } finally {
       setLookupLoading(false);
     }
@@ -379,7 +379,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   // Khóa vé nghi ngờ
   async function xuLyKhoaVe() {
     if (!ticketToLock || !lockReason.trim()) {
-      Alert.alert('Thông báo', 'Vui lòng nhập lý do khóa vé nghi ngờ.');
+      showToast('Vui lòng nhập lý do khóa vé nghi ngờ.', 'warning');
       return;
     }
     try {
@@ -391,17 +391,17 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       });
 
       if (res.data.statusCode === 200) {
-        Alert.alert('Thành công', 'Vé đã được chuyển sang trạng thái Tạm khóa để đối soát.');
+        showToast('Vé đã được chuyển sang trạng thái Tạm khóa để đối soát.', 'success');
         setLockModal(false);
         setTicketToLock(null);
         setLockReason('');
         // Refresh lại kết quả tra cứu
         void xuLyTraCuu();
       } else {
-        Alert.alert('Lỗi', res.data.message || 'Không thể khóa vé.');
+        showToast(res.data.message || 'Không thể khóa vé.', 'error');
       }
     } catch (e: any) {
-      Alert.alert('Lỗi', e.message || 'Không thể khóa vé.');
+      showToast(e.message || 'Không thể khóa vé.', 'error');
     } finally {
       setLockLoading(false);
     }
@@ -715,6 +715,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             </TouchableOpacity>
           </View>
         </View>
+        <ToastViewport />
       </Modal>
 
       {/* Modal Nhập lý do Tạm khóa vé */}
@@ -757,6 +758,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             </View>
           </View>
         </View>
+        <ToastViewport />
       </Modal>
     </ScrollView>
   );

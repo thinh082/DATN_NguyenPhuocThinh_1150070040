@@ -42,15 +42,6 @@ export function InputField({ label, icon, ...props }: TextInputProps & { label: 
   );
 }
 
-export function ErrorBanner({ message }: { message: string }) {
-  return (
-    <View accessibilityLiveRegion="polite" style={styles.error}>
-      <Icon name="alert-circle-outline" color={Colors.dangerText} />
-      <Text style={styles.errorText}>{message}</Text>
-    </View>
-  );
-}
-
 export type SelectOption = { value: number; label: string };
 
 export function SelectField({ label, icon, placeholder, options, value, onChange, disabled, emptyText = 'Không có dữ liệu' }: {
@@ -145,8 +136,6 @@ const styles = StyleSheet.create({
   inputShell: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.background },
   focused: { borderColor: Colors.primary },
   input: { flex: 1, minHeight: 46, paddingVertical: 8, color: Colors.textPrimary, fontSize: 16 },
-  error: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12, backgroundColor: Colors.dangerSurface },
-  errorText: { flex: 1, color: Colors.dangerText, fontSize: 14 },
   selectText: { flex: 1, color: Colors.textPrimary, fontSize: 16 },
   selectDisabled: { opacity: 0.5 },
   sheetBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)' },
