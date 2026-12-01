@@ -7,10 +7,10 @@ import {
     TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
-    Alert,
 } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { ErrorBanner, Icon } from './components/MobileUi';
+import { Icon } from './components/MobileUi';
+import { showToast, ToastViewport } from './components/Toast';
 import { Colors } from './constants/colors';
 import { thanhToanGiaLap } from './services/veService';
 
@@ -32,12 +32,10 @@ interface Props {
 export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuccess }: Props) {
     const [requestId, setRequestId] = useState<string>('');
     const [dangXuLy, setDangXuLy] = useState(false);
-    const [thongBao, setThongBao] = useState('');
 
     useEffect(() => {
       if (visible && donHang) {
         setRequestId(Crypto.randomUUID());
-        setThongBao('');
       }
     }, [visible, donHang]);
 
@@ -46,7 +44,6 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
     const xuLyKetQua = async (ketQua: 'ThanhCong' | 'ThatBai' | 'Huy') => {
       try {
         setDangXuLy(true);
-        setThongBao('');
         const reqId = requestId || Crypto.randomUUID();
         const res = await thanhToanGiaLap({
           donHangId: donHang.donHangId,
@@ -56,20 +53,19 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
 
         if (res.statusCode === 200) {
           if (ketQua === 'ThanhCong') {
-            Alert.alert('Thành công', 'Thanh toán mô phỏng thành công! Hệ thống đã ký số và phát hành vé vào ví.');
+            showToast('Thanh toán mô phỏng thành công! Hệ thống đã ký số và phát hành vé vào ví.', 'success');
             onSuccess();
           } else if (ketQua === 'ThatBai') {
-            Alert.alert('Thất bại', 'Giao dịch mô phỏng thất bại. Bạn có thể chọn Thử lại hoặc Hủy đơn.');
-            setThongBao('Giao dịch thất bại. Vui lòng thử lại hoặc hủy đơn.');
+            showToast('Giao dịch mô phỏng thất bại. Bạn có thể chọn Thử lại hoặc Hủy đơn.', 'error');
           } else {
-            Alert.alert('Đã hủy', 'Đơn hàng đã được hủy.');
+            showToast('Đơn hàng đã được hủy.', 'warning');
             onClose();
           }
         } else {
-          setThongBao(res.message || 'Xử lý thất bại');
+          showToast(res.message || 'Xử lý thất bại', 'error');
         }
       } catch (e: any) {
-        setThongBao(e.message || 'Lỗi khi gửi yêu cầu thanh toán');
+        showToast(e.message || 'Lỗi khi gửi yêu cầu thanh toán', 'error');
       } finally {
         setDangXuLy(false);
       }
@@ -115,7 +111,6 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
               </Text>
             </View>
 
-            {!!thongBao && <ErrorBanner message={thongBao} />}
 
             {dangXuLy && <ActivityIndicator color={Colors.primary} style={{ marginVertical: 8 }} />}
 
@@ -152,6 +147,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
           </ScrollView>
         </View>
       </View>
+      <ToastViewport />
     </Modal>
   );
 }

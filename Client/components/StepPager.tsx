@@ -1,14 +1,13 @@
 import React, { useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ErrorBanner, Icon } from './MobileUi';
+import { Icon } from './MobileUi';
 import { Colors } from '../constants/colors';
 
 export type StepPagerHandle = { goToStep: (step: number) => void };
 
-export function StepPager({ ref, pages, error, busy, nextLabel }: {
+export function StepPager({ ref, pages, busy, nextLabel }: {
   ref?: React.Ref<StepPagerHandle>;
   pages: { title: string; content: React.ReactNode }[];
-  error?: string;
   busy?: boolean;
   nextLabel?: (step: number) => string;
 }) {
@@ -36,7 +35,6 @@ export function StepPager({ ref, pages, error, busy, nextLabel }: {
           <Icon name="chevron-forward" size={15} />
         </TouchableOpacity>
       </View>
-      {!!error && <ErrorBanner message={error} />}
       {busy && <ActivityIndicator color={Colors.primary} />}
       <View style={styles.container} onLayout={({ nativeEvent }) => setPageWidth(nativeEvent.layout.width)}>
         {pageWidth > 0 && (
