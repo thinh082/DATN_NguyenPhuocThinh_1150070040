@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { ToastViewport } from './Toast';
 import './style.css';
 
 type Row = Record<string, any>;
@@ -1890,5 +1891,6 @@ function App() {
 createRoot(document.getElementById('app')!).render(
   <React.StrictMode>
     <App />
+    <ToastViewport />
   </React.StrictMode>
 );
