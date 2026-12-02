@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNetworkState } from 'expo-network';
 import apiClient from './api';
 
 const CHU_KY_KIEM_TRA_MS = 5000;
@@ -13,6 +14,7 @@ export async function kiemTraKetNoiMayChu(): Promise<boolean> {
 }
 
 export function useKetNoiMayChu(): boolean | null {
+  const mang = useNetworkState();
   const [trucTuyen, setTrucTuyen] = useState<boolean | null>(null);
   useEffect(() => {
     let active = true;
@@ -24,5 +26,6 @@ export function useKetNoiMayChu(): boolean | null {
     const timer = setInterval(check, CHU_KY_KIEM_TRA_MS);
     return () => { active = false; clearInterval(timer); };
   }, []);
+  if (mang.isConnected === false) return false;
   return trucTuyen;
 }

@@ -23,7 +23,7 @@ import { useKetNoiMayChu } from './services/ketNoi';
 import { headerInset, Icon } from './components/MobileUi';
 import { showToast, ToastViewport } from './components/Toast';
 import { apiClient } from './services/api';
-import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi } from './services/khoSoatVe';
+import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi, boQuaSuKienLoi } from './services/khoSoatVe';
 import type { GoiKiemTra } from './services/soatVeOffline.mjs';
 
 type Device = { id: number; tenThietBi: string };
@@ -148,7 +148,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   const [message, setMessage] = useState('Tải dữ liệu khi có mạng trước khi quét.');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [syncStats, setSyncStats] = useState<{ choXuLy: number; biLoi: number; daDongBo: number } | null>(null);
+  const [syncStats, setSyncStats] = useState<{ choXuLy: number; biLoi: number; daDongBo: number; danhSachLoi?: { event_id: string; server_reason: string | null; scanned_at: string }[] } | null>(null);
   const screenScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const lock = useRef(false);
   const dangTuDongBo = useRef(false);
@@ -440,9 +440,9 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         <Text accessibilityRole="header" style={styles.screenTitle}>Soát vé SmartBus</Text>
       </View>
       <View style={[styles.connection, isOffline && styles.connectionOffline]}>
-        <Icon name={isOffline ? 'cloud-offline-outline' : 'wifi-outline'} color={isOffline ? Colors.warningText : Colors.successText} size={18} />
+        <Icon name={isOffline ? 'cloud-offline-outline' : 'cloud-done-outline'} color={isOffline ? Colors.warningText : Colors.successText} size={18} />
         <Text style={[styles.connectionText, isOffline && { color: Colors.warningText }]}>
-          {isOffline ? 'Chế độ ngoại tuyến' : 'Đang trực tuyến'}
+          {isOffline ? 'Ngoại tuyến · soát vé bằng gói đã tải' : 'Trực tuyến · đã kết nối máy chủ'}
         </Text>
       </View>
 
@@ -480,6 +480,29 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             >
               <Text style={styles.retryFailedBtnText}>Thử lại sự kiện lỗi ({syncStats.biLoi})</Text>
             </TouchableOpacity>
+          )}
+          {syncStats.biLoi > 0 && (
+            <>
+              {syncStats.danhSachLoi?.map(item => (
+                <Text key={item.event_id} style={styles.cardSubtitle}>
+                  {new Date(item.scanned_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}: {item.server_reason || 'Không rõ lý do'}
+                </Text>
+              ))}
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.btnSecondary}
+                disabled={busy}
+                onPress={async () => {
+                  if (!db) return;
+                  await boQuaSuKienLoi(db);
+                  const stats = await layThongKeDongBo(db).catch(() => null);
+                  if (stats) setSyncStats(stats);
+                  showToast('Đã bỏ qua sự kiện lỗi.', 'success');
+                }}
+              >
+                <Text style={styles.btnSecondaryText}>Bỏ qua sự kiện lỗi</Text>
+              </TouchableOpacity>
+            </>
           )}
         </View>
       )}
@@ -524,7 +547,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             options={visibleTrips.map(item => {
               const chieuText = item.chieu === 'Ve' ? 'Lượt về' : item.chieu === 'Di' ? 'Lượt đi' : '';
               const gio = item.gioKhoiHanhDuKien
-                ? new Date(item.gioKhoiHanhDuKien).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+                ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(item.gioKhoiHanhDuKien) ? item.gioKhoiHanhDuKien : `${item.gioKhoiHanhDuKien}Z`).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
                 : '';
               return {
                 id: item.id,

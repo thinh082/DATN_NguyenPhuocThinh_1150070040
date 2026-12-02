@@ -26,6 +26,8 @@ sqlcmd -S localhost -E -C -b -I -f i:65001 -d SmartBusDb -i "Server/Database/07_
 sqlcmd -S localhost -E -C -b -I -f i:65001 -d SmartBusDb -i "Server/Database/08_chinh_sach_mien_phi_tuyen.sql"
 # Chay lai 05 de tao lo trinh/xe/chuyen cho 24 tuyen tinh phi vua nhap o buoc 08
 sqlcmd -S localhost -E -C -b -I -f i:65001 -d SmartBusDb -i "Server/Database/05_seed_chuyen_xe_134_tuyen.sql"
+# Lo trinh 2 chieu (Di/Ve) va chuyen chieu ve dang chay cho moi tuyen
+sqlcmd -S localhost -E -C -b -I -f i:65001 -d SmartBusDb -i "Server/Database/09_lo_trinh_hai_chieu.sql"
 ```
 
 Nếu tên SQL Server trên máy đích khác, thay `-S localhost` trong các lệnh SQL và cài lại chuỗi kết nối. Ví dụ dưới đây dùng instance `SQLEXPRESS` và Windows Authentication.

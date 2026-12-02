@@ -122,3 +122,7 @@ export async function layThongKeDongBo(db: SQLite.SQLiteDatabase): Promise<{
 export async function datLaiSuKienLoi(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.runAsync('UPDATE events SET synced=0 WHERE synced=2');
 }
+
+export async function boQuaSuKienLoi(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.runAsync('UPDATE events SET synced=3 WHERE synced=2');
+}

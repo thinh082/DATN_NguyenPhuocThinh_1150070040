@@ -421,7 +421,7 @@ public class AdminController(SmartBusDbContext db, ICacheService? cache = null) 
             .ToListAsync();
 
         var templates = activeTrips
-            .GroupBy(x => x.loTrinh.tuyenXeId)
+            .GroupBy(x => new { x.loTrinh.tuyenXeId, x.loTrinh.chieu })
             .Select(g => g.First())
             .Select(x => new { x.loTrinhId, x.xeBuytId })
             .ToList();
@@ -437,7 +437,7 @@ public class AdminController(SmartBusDbContext db, ICacheService? cache = null) 
                 .ToListAsync();
 
             templates = fallback
-                .GroupBy(x => x.loTrinh.tuyenXeId)
+                .GroupBy(x => new { x.loTrinh.tuyenXeId, x.loTrinh.chieu })
                 .Select(g => g.First())
                 .Select(x => new { x.loTrinhId, x.xeBuytId })
                 .ToList();

@@ -53,10 +53,10 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
 
         if (res.statusCode === 200) {
           if (ketQua === 'ThanhCong') {
-            showToast('Thanh toán mô phỏng thành công! Hệ thống đã ký số và phát hành vé vào ví.', 'success');
+            showToast('Thanh toán thành công! Hệ thống đã ký số và phát hành vé vào ví.', 'success');
             onSuccess();
           } else if (ketQua === 'ThatBai') {
-            showToast('Giao dịch mô phỏng thất bại. Bạn có thể chọn Thử lại hoặc Hủy đơn.', 'error');
+            showToast('Giao dịch thất bại. Bạn có thể chọn Thử lại hoặc Hủy đơn.', 'error');
           } else {
             showToast('Đơn hàng đã được hủy.', 'warning');
             onClose();
@@ -78,7 +78,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
             <View style={styles.header}>
               <View style={styles.logo}><Icon name="wallet-outline" size={23} /></View>
-              <Text accessibilityRole="header" style={styles.title}>Thanh toán mô phỏng</Text>
+              <Text accessibilityRole="header" style={styles.title}>Thanh toán</Text>
             </View>
 
             <View style={styles.infoBox}>
@@ -104,13 +104,6 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
               </View>
             </View>
 
-            <View style={styles.noticeBox}>
-              <Icon name="information-circle-outline" color={Colors.primaryDark} size={18} />
-              <Text style={styles.noticeText}>
-                Thanh toán mô phỏng, không phát sinh giao dịch thực tế.
-              </Text>
-            </View>
-
 
             {dangXuLy && <ActivityIndicator color={Colors.primary} style={{ marginVertical: 8 }} />}
 
@@ -122,17 +115,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
                 onPress={() => xuLyKetQua('ThanhCong')}
               >
                 <Icon name="checkmark-circle-outline" color={Colors.white} size={18} />
-                <Text style={styles.btnText}>Thanh toán thành công</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                accessibilityRole="button"
-                style={[styles.btn, styles.btnDanger, dangXuLy && styles.disabled]}
-                disabled={dangXuLy}
-                onPress={() => xuLyKetQua('ThatBai')}
-              >
-                <Icon name="close-circle-outline" color={Colors.dangerText} size={18} />
-                <Text style={[styles.btnText, styles.dangerText]}>Mô phỏng thất bại</Text>
+                <Text style={styles.btnText}>Thanh toán</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -166,14 +149,10 @@ const styles = StyleSheet.create({
   total: { marginTop: 4, paddingTop: 10, borderTopWidth: 1, borderColor: Colors.border },
   totalLabel: { flexShrink: 1, fontWeight: '700', color: Colors.textPrimary, fontSize: 15 },
   price: { fontSize: 22, fontWeight: '800', color: Colors.primary, textAlign: 'right' },
-  noticeBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.primaryLight, borderRadius: 12, padding: 10, gap: 8 },
-  noticeText: { flex: 1, fontSize: 13, color: Colors.primaryDark },
   actions: { gap: 8 },
   btn: { minHeight: 48, flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   btnSuccess: { backgroundColor: Colors.primary },
-  btnDanger: { backgroundColor: Colors.dangerSurface, borderWidth: 1, borderColor: Colors.danger },
   btnCancel: { borderWidth: 1, borderColor: Colors.border },
   btnText: { color: Colors.white, fontWeight: '700', fontSize: 14, textAlign: 'center', flexShrink: 1 },
-  dangerText: { color: Colors.dangerText },
   disabled: { opacity: 0.55 },
 });
