@@ -1345,17 +1345,19 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
   const [newPattern, setNewPattern] = useState(false);
   const [viewPatternId, setViewPatternId] = useState<number | null>(null);
   const [qrVehicle, setQrVehicle] = useState<Row | null>(null);
+  const [showEndedTrips, setShowEndedTrips] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setRows(await api<Row[]>(section.endpoint));
+      const endpoint = page === 'trips' && showEndedTrips ? `${section.endpoint}?baoGomDaKetThuc=true` : section.endpoint;
+      setRows(await api<Row[]>(endpoint));
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Không tải được dữ liệu.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [section.endpoint]);
+  }, [page, section.endpoint, showEndedTrips]);
 
   useEffect(() => {
     setSearch('');
@@ -1420,11 +1422,45 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
           </h1>
           <p>{section.desc}</p>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {page === 'trips' && (
-            <button className="btn primary" onClick={() => setNewTrip(true)}>
-              <Plus size={17} /> Tạo chuyến
-            </button>
+            <>
+              <button
+                className="btn ghost"
+                disabled={busy}
+                onClick={() => setShowEndedTrips((v) => !v)}
+              >
+                {showEndedTrips ? 'Ẩn chuyến đã kết thúc' : 'Xem chuyến đã kết thúc'}
+              </button>
+              <button
+                className="btn ghost"
+                disabled={busy}
+                onClick={async () => {
+                  if (!window.confirm('Hoàn thành tất cả chuyến đang chạy hiện tại và khởi tạo loạt chuyến ngày mới cho toàn bộ các tuyến?')) return;
+                  try {
+                    setBusy(true);
+                    const res = (await post('/api/Admin/chuyen-xe/khoi-tao-ngay-moi', {})) as {
+                      soChuyenDaDong?: number;
+                      soChuyenMoi?: number;
+                    };
+                    showToast(
+                      `Đã hoàn thành ${res?.soChuyenDaDong ?? 0} chuyến cũ và khởi tạo ${res?.soChuyenMoi ?? 0} chuyến ngày mới.`,
+                      'success'
+                    );
+                    await load();
+                  } catch (e) {
+                    showToast(e instanceof Error ? e.message : 'Không khởi tạo được chuyến ngày mới.', 'error');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <RefreshCw size={16} /> Khởi tạo ngày mới
+              </button>
+              <button className="btn primary" onClick={() => setNewTrip(true)}>
+                <Plus size={17} /> Tạo chuyến
+              </button>
+            </>
           )}
           {page === 'patterns' && (
             <button className="btn primary" onClick={() => setNewPattern(true)}>

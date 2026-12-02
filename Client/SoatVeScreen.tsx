@@ -27,7 +27,16 @@ import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLa
 import type { GoiKiemTra } from './services/soatVeOffline.mjs';
 
 type Device = { id: number; tenThietBi: string };
-type Trip = { id: number; tuyenXeId: number; maTuyen?: string; tenTuyen: string; bienSo: string };
+type Trip = {
+  id: number;
+  tuyenXeId: number;
+  maTuyen?: string;
+  tenTuyen: string;
+  chieu?: string;
+  tenLoTrinh?: string;
+  gioKhoiHanhDuKien?: string;
+  bienSo: string;
+};
 type DropdownOption = { id: number | null; title: string; badge?: string; detail?: string };
 
 const allRoutes = { id: null, title: 'Tất cả tuyến đang chạy' };
@@ -510,14 +519,20 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
           <SearchableDropdown
             label="Chuyến xe đang chạy"
             placeholder="Chọn chuyến xe"
-            searchLabel="Tìm theo biển số xe"
+            searchLabel="Tìm theo lộ trình, biển số xe"
             emptyLabel="Chưa có chuyến đang chạy."
-            options={visibleTrips.map(item => ({
-              id: item.id,
-              title: item.tenTuyen,
-              badge: routes.get(item.tuyenXeId)?.badge,
-              detail: `Biển số xe: ${item.bienSo}`,
-            }))}
+            options={visibleTrips.map(item => {
+              const chieuText = item.chieu === 'Ve' ? 'Lượt về' : item.chieu === 'Di' ? 'Lượt đi' : '';
+              const gio = item.gioKhoiHanhDuKien
+                ? new Date(item.gioKhoiHanhDuKien).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+                : '';
+              return {
+                id: item.id,
+                title: item.tenLoTrinh || item.tenTuyen,
+                badge: `Chuyến #${item.id}${chieuText ? ` · ${chieuText}` : ''}`,
+                detail: `Biển số: ${item.bienSo}${gio ? ` · Xuất bến: ${gio}` : ''}`,
+              };
+            })}
             value={trip}
             disabled={busy}
             onSelect={setTrip}
@@ -592,23 +607,47 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         </View>
       )}
 
-      {scanning && (
-        <View style={styles.cameraBox} onLayout={() => screenScroll.current?.scrollToEnd({ animated: false })}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={({ data }) => void onScan(data)}
-          />
-          <TouchableOpacity style={styles.closeCamBtn} onPress={() => setScanning(false)}>
-            <Icon name="close" color={Colors.white} size={16} />
-            <Text style={styles.closeCamText}>Tắt camera</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
       <TouchableOpacity style={styles.btnLogout} onPress={onLogout}>
         <Text style={styles.btnLogoutText}>Đăng xuất tài khoản</Text>
       </TouchableOpacity>
+
+      {/* Modal Quét Camera QR */}
+      <Modal visible={scanning} animationType="fade" transparent onRequestClose={() => setScanning(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Quét mã QR vé</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Đóng camera quét vé"
+                style={styles.iconButton}
+                onPress={() => setScanning(false)}
+              >
+                <Icon name="close" color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSubtitle}>Đưa mã QR của hành khách vào giữa khung để xác thực.</Text>
+
+            <View style={styles.cameraModalBox}>
+              {scanning && (
+                <CameraView
+                  style={StyleSheet.absoluteFill}
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={({ data }) => void onScan(data)}
+                />
+              )}
+              <View pointerEvents="none" style={styles.scanGuideOverlay}>
+                <View style={styles.scanGuide} />
+              </View>
+            </View>
+
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setScanning(false)}>
+              <Icon name="close" color={Colors.textSecondary} size={16} />
+              <Text style={styles.closeBtnText}>Tắt camera</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal Tra Cứu Khẩn Cấp */}
       <Modal visible={lookupModal} animationType="slide" transparent onRequestClose={() => setLookupModal(false)}>
@@ -813,9 +852,9 @@ const styles = StyleSheet.create({
   btnDanger: { ...centeredAction, backgroundColor: Colors.dangerSurface, borderWidth: 1, borderColor: Colors.danger },
   btnDangerText: { flexShrink: 1, textAlign: 'center', color: Colors.dangerText, fontWeight: '700', fontSize: 14 },
   disabled: { opacity: 0.52 },
-  cameraBox: { height: 300, borderRadius: 16, overflow: 'hidden', marginTop: 8 },
-  closeCamBtn: { ...centeredAction, position: 'absolute', top: 12, right: 12, backgroundColor: Colors.scrim, borderRadius: 999 },
-  closeCamText: { color: Colors.white, fontSize: 13, fontWeight: '700' },
+  cameraModalBox: { height: 320, borderRadius: 14, overflow: 'hidden', marginTop: 12, backgroundColor: '#000' },
+  scanGuideOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center' },
+  scanGuide: { width: 210, height: 210, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' },
   btnLogout: { ...centeredAction, alignSelf: 'center' },
   btnLogoutText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: Colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 16 },

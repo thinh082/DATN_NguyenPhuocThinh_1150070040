@@ -319,9 +319,12 @@ public class AdminController(SmartBusDbContext db, ICacheService? cache = null) 
     // ==========================================
 
     [HttpGet("chuyen-xe")]
-    public async Task<IActionResult> ChuyenXe([FromQuery] int? trang = null, [FromQuery] int? soLuong = null)
+    public async Task<IActionResult> ChuyenXe([FromQuery] int? trang = null, [FromQuery] int? soLuong = null, [FromQuery] bool baoGomDaKetThuc = false)
     {
-        var query = db.ChuyenXes.AsNoTracking().OrderByDescending(x => x.id);
+        var baseQuery = db.ChuyenXes.AsNoTracking();
+        if (!baoGomDaKetThuc)
+            baseQuery = baseQuery.Where(x => x.trangThai != "HoanThanh" && x.trangThai != "Huy");
+        var query = baseQuery.OrderByDescending(x => x.id);
         if (trang.HasValue && trang.Value > 0)
         {
             var page = trang.Value;
@@ -403,6 +406,78 @@ public class AdminController(SmartBusDbContext db, ICacheService? cache = null) 
         trip.trangThai = dto.trangThai;
         await db.SaveChangesAsync();
         return Ok(KetQuaPhanHoi.ThanhCong());
+    }
+
+    [HttpPost("chuyen-xe/khoi-tao-ngay-moi")]
+    public async Task<IActionResult> KhoiTaoChuyenNgayMoi()
+    {
+        var now = DateTime.UtcNow;
+        await using var tx = await db.Database.BeginTransactionAsync();
+
+        var activeTrips = await db.ChuyenXes
+            .Include(x => x.loTrinh)
+            .Where(x => x.trangThai == "DangChay")
+            .OrderByDescending(x => x.id)
+            .ToListAsync();
+
+        var templates = activeTrips
+            .GroupBy(x => x.loTrinh.tuyenXeId)
+            .Select(g => g.First())
+            .Select(x => new { x.loTrinhId, x.xeBuytId })
+            .ToList();
+
+        if (templates.Count == 0)
+        {
+            var fallback = await db.ChuyenXes
+                .AsNoTracking()
+                .Include(x => x.loTrinh).ThenInclude(l => l.tuyenXe)
+                .Include(x => x.xeBuyt)
+                .Where(x => x.loTrinh.tuyenXe.trangThai && x.xeBuyt.trangThai)
+                .OrderByDescending(x => x.id)
+                .ToListAsync();
+
+            templates = fallback
+                .GroupBy(x => x.loTrinh.tuyenXeId)
+                .Select(g => g.First())
+                .Select(x => new { x.loTrinhId, x.xeBuytId })
+                .ToList();
+        }
+
+        if (templates.Count == 0)
+            return BadRequest(KetQuaPhanHoi.ThatBai("Chưa có chuyến xe mẫu để khởi tạo ngày mới.", 400));
+
+        var activeTripIds = activeTrips.Select(x => x.id).ToList();
+        var openSessions = activeTripIds.Count == 0
+            ? new List<PhienSoatVe>()
+            : await db.PhienSoatVes.Where(p => activeTripIds.Contains(p.chuyenXeId) && p.ketThucLuc == null).ToListAsync();
+
+        foreach (var session in openSessions)
+            session.ketThucLuc = now;
+
+        foreach (var trip in activeTrips)
+        {
+            trip.trangThai = "HoanThanh";
+            trip.gioKetThucThucTe = now;
+        }
+
+        var newTrips = templates.Select(t => new ChuyenXe
+        {
+            loTrinhId = t.loTrinhId,
+            xeBuytId = t.xeBuytId,
+            gioKhoiHanhDuKien = now,
+            gioKetThucDuKien = now.AddHours(12),
+            gioKhoiHanhThucTe = now,
+            trangThai = "DangChay",
+        }).ToList();
+
+        db.ChuyenXes.AddRange(newTrips);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        return Ok(KetQuaPhanHoi.ThanhCong(
+            new { soChuyenDaDong = activeTrips.Count, soPhienDaDong = openSessions.Count, soChuyenMoi = newTrips.Count },
+            $"Đã hoàn thành {activeTrips.Count} chuyến cũ và khởi tạo {newTrips.Count} chuyến ngày mới."
+        ));
     }
 
     // ==========================================
