@@ -1,16 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Modal, Platform, Pressable, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
 import { Colors } from '../constants/colors';
+import { footerInset, headerInset, Icon, type IconName } from './MobilePrimitives';
+import { ToastViewport } from './Toast';
 
-export const headerInset = Platform.select({ android: StatusBar.currentHeight ?? 24, ios: 54, default: 16 });
-export const footerInset = Platform.select({ android: 48, ios: 34, default: 0 });
-
-export type IconName = React.ComponentProps<typeof Ionicons>['name'];
-
-export function Icon({ name, color = Colors.primary, size = 20 }: { name: IconName; color?: string; size?: number }) {
-  return <Ionicons name={name} color={color} size={size} accessible={false} importantForAccessibility="no" />;
-}
+export { footerInset, headerInset, Icon, type IconName } from './MobilePrimitives';
 
 export function BrandHeader() {
   return (
@@ -38,15 +32,6 @@ export function InputField({ label, icon, ...props }: TextInputProps & { label: 
           onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
         />
       </View>
-    </View>
-  );
-}
-
-export function ErrorBanner({ message }: { message: string }) {
-  return (
-    <View accessibilityLiveRegion="polite" style={styles.error}>
-      <Icon name="alert-circle-outline" color={Colors.dangerText} />
-      <Text style={styles.errorText}>{message}</Text>
     </View>
   );
 }
@@ -121,6 +106,7 @@ export function SelectField({ label, icon, placeholder, options, value, onChange
             }}
           />
         </View>
+        <ToastViewport />
       </Modal>
     </View>
   );
@@ -145,8 +131,6 @@ const styles = StyleSheet.create({
   inputShell: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.background },
   focused: { borderColor: Colors.primary },
   input: { flex: 1, minHeight: 46, paddingVertical: 8, color: Colors.textPrimary, fontSize: 16 },
-  error: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12, backgroundColor: Colors.dangerSurface },
-  errorText: { flex: 1, color: Colors.dangerText, fontSize: 14 },
   selectText: { flex: 1, color: Colors.textPrimary, fontSize: 16 },
   selectDisabled: { opacity: 0.5 },
   sheetBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)' },

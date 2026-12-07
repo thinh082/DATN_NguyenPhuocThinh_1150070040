@@ -51,6 +51,9 @@ public class SoatVeController : ControllerBase
                 tuyenXeId = x.loTrinh.tuyenXeId,
                 maTuyen = x.loTrinh.tuyenXe.maTuyen,
                 tenTuyen = x.loTrinh.tuyenXe.tenTuyen,
+                chieu = x.loTrinh.chieu,
+                tenLoTrinh = x.loTrinh.tenLoTrinh,
+                gioKhoiHanhDuKien = x.gioKhoiHanhDuKien,
                 bienSo = x.xeBuyt.bienSo,
                 mienPhi = x.loTrinh.tuyenXe.chinhSachMienPhi != null && x.loTrinh.tuyenXe.chinhSachMienPhi.trangThai
                     && x.loTrinh.tuyenXe.chinhSachMienPhi.hieuLucTu <= ngay && x.loTrinh.tuyenXe.chinhSachMienPhi.hieuLucDen >= ngay

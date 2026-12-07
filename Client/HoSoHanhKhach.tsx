@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { Icon, InputField, SelectField } from './components/MobileUi';
+import { showToast } from './components/Toast';
 import { StepPager, formStyles, type StepPagerHandle } from './components/StepPager';
 import { Colors } from './constants/colors';
 import { HoSoUuTien, layHoSoCuaToi, layNhomUuTien, NhomUuTien, nopHoSoUuTien, taiLenMinhChung } from './services/xacThucService';
@@ -21,7 +22,6 @@ export default function HoSoHanhKhach() {
   const [selectedFileName, setSelectedFileName] = useState('');
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState('');
   const pager = useRef<StepPagerHandle>(null);
 
   async function reload() {
@@ -29,16 +29,15 @@ export default function HoSoHanhKhach() {
     if (g.statusCode !== 200 || p.statusCode !== 200) throw new Error(g.message || p.message || 'Không tải được hồ sơ.');
     setGroups(g.data); setProfiles(p.data);
   }
-  useEffect(() => { void reload().catch((e) => setError(e.message || 'Không tải được hồ sơ.')); }, []);
+  useEffect(() => { void reload().catch((e) => showToast(e.message || 'Không tải được hồ sơ.', 'error')); }, []);
 
   async function chonTepMinhChung() {
     try {
-      setError('');
       const res = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'application/pdf'], copyToCacheDirectory: true });
       if (res.canceled || !res.assets || res.assets.length === 0) return;
       const file = res.assets[0];
       if (file.size && file.size > 5 * 1024 * 1024) {
-        setError('Kích thước tệp vượt quá 5MB. Vui lòng chọn tệp nhỏ hơn.');
+        showToast('Kích thước tệp vượt quá 5MB. Vui lòng chọn tệp nhỏ hơn.', 'warning');
         return;
       }
       setUploading(true);
@@ -47,7 +46,7 @@ export default function HoSoHanhKhach() {
       setProof(upRes.data.duongDan);
       setSelectedFileName(file.name);
     } catch (e: any) {
-      setError(e.message || 'Không thể tải lên tệp minh chứng.');
+      showToast(e.message || 'Không thể tải lên tệp minh chứng.', 'error');
     } finally {
       setUploading(false);
     }
@@ -55,13 +54,13 @@ export default function HoSoHanhKhach() {
 
   async function submit() {
     if (!group || !proof.trim()) {
-      setError('Chọn nhóm ưu tiên và cung cấp tài liệu minh chứng (tải tệp hoặc nhập URL).');
+      showToast('Chọn nhóm ưu tiên và cung cấp tài liệu minh chứng (tải tệp hoặc nhập URL).', 'warning');
       return;
     }
     const today = new Date();
     const nextYear = new Date(today.getTime() + 365 * 86400000);
     try {
-      setBusy(true); setError('');
+      setBusy(true);
       const res = await nopHoSoUuTien({
         nhomDoiTuongId: group,
         duongDanMinhChung: proof.trim(),
@@ -72,8 +71,8 @@ export default function HoSoHanhKhach() {
       setProof(''); setSelectedFileName(''); setGroup(null);
       await reload();
       pager.current?.goToStep(0);
-      Alert.alert('Đã gửi', 'Hồ sơ đang chờ quản trị viên xét duyệt.');
-    } catch (e: any) { setError(e.message || 'Không gửi được hồ sơ.'); }
+      showToast('Hồ sơ đang chờ quản trị viên xét duyệt.', 'success');
+    } catch (e: any) { showToast(e.message || 'Không gửi được hồ sơ.', 'error'); }
     finally { setBusy(false); }
   }
 
@@ -138,7 +137,7 @@ export default function HoSoHanhKhach() {
     },
   ];
 
-  return <StepPager ref={pager} pages={pages} error={error} busy={busy} nextLabel={(s) => (s === 0 ? 'Nộp hồ sơ' : 'Tiếp theo')} />;
+  return <StepPager ref={pager} pages={pages} busy={busy} nextLabel={(s) => (s === 0 ? 'Nộp hồ sơ' : 'Tiếp theo')} />;
 }
 
 const styles = StyleSheet.create({

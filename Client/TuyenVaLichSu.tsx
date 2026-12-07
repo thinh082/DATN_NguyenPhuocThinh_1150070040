@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { ErrorBanner, Icon, InputField, SelectField } from './components/MobileUi';
+import { Icon, InputField, SelectField } from './components/MobileUi';
+import { showToast } from './components/Toast';
 import { Colors } from './constants/colors';
 import { ChiTietTuyen, layChiTietTuyenXe, layDanhSachTuyenXe, LocTuyen, TuyenXe } from './services/vanHanhService';
 import { layLichSuLuotDi, LuotDi } from './services/veService';
@@ -24,7 +25,7 @@ export function TraCuuTuyen() {
   async function load() {
     setLastRouteId(null);
     try { setLoading(true); setError(''); const res = await layDanhSachTuyenXe(locOptions[loc].loc); if (res.statusCode !== 200) throw new Error(res.message); setRoutes(res.data.filter(x => x.trangThai)); }
-    catch (e: any) { setError(e.message || 'Không thể tải tuyến xe.'); }
+    catch (e: any) { const message = e.message || 'Không thể tải tuyến xe.'; setError(message); showToast(message, 'error'); }
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, [loc]);
@@ -32,7 +33,7 @@ export function TraCuuTuyen() {
   async function open(id: number) {
     setLastRouteId(id);
     try { setLoading(true); setError(''); const res = await layChiTietTuyenXe(id); if (res.statusCode !== 200) throw new Error(res.message); setDetail(res.data); }
-    catch (e: any) { setError(e.message || 'Không thể tải lộ trình.'); }
+    catch (e: any) { const message = e.message || 'Không thể tải lộ trình.'; setError(message); showToast(message, 'error'); }
     finally { setLoading(false); }
   }
   return <View style={styles.card}>
@@ -62,7 +63,7 @@ export function TraCuuTuyen() {
       {filtered.map(route => <TouchableOpacity key={route.id} style={styles.route} onPress={() => void open(route.id)} disabled={loading}><Text style={styles.badge}>{route.maTuyen}</Text><View style={{ flex: 1 }}><Text style={styles.routeTitle}>{route.tenTuyen}</Text><Text style={styles.sub}>{route.gioBatDau} – {route.gioKetThuc}{route.gianCachPhut != null ? ` · ${route.gianCachPhut} phút/chuyến` : ''}</Text><PolicyBadge route={route} /></View><Icon name="chevron-forward-outline" size={18} /></TouchableOpacity>)}
     </>}
     {loading && <ActivityIndicator color={Colors.primary} style={{ marginVertical: 16 }} />}
-    {!!error && <View style={styles.errorBox}><ErrorBanner message={error} /><TouchableOpacity onPress={() => void (lastRouteId != null ? open(lastRouteId) : load())}><Text style={styles.link}>Thử lại</Text></TouchableOpacity></View>}
+    {!!error && <View style={styles.errorBox}><TouchableOpacity onPress={() => void (lastRouteId != null ? open(lastRouteId) : load())}><Text style={styles.link}>Thử lại</Text></TouchableOpacity></View>}
   </View>;
 }
 
@@ -76,13 +77,13 @@ export function LichSuChuyen() {
   const [error, setError] = useState('');
   async function load() {
     try { setLoading(true); setError(''); const res = await layLichSuLuotDi(); if (res.statusCode !== 200) throw new Error(res.message); setHistory(res.data); }
-    catch (e: any) { setError(e.message || 'Không thể tải lịch sử lượt đi.'); }
+    catch (e: any) { const message = e.message || 'Không thể tải lịch sử lượt đi.'; setError(message); showToast(message, 'error'); }
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
   return <View style={styles.card}><Text accessibilityRole="header" style={styles.title}>Lịch sử lượt đi</Text>
     {loading && <ActivityIndicator color={Colors.primary} style={{ marginVertical: 16 }} />}
-    {!!error && <View style={styles.errorBox}><ErrorBanner message={error} /><TouchableOpacity onPress={() => void load()}><Text style={styles.link}>Thử lại</Text></TouchableOpacity></View>}
+    {!!error && <View style={styles.errorBox}><TouchableOpacity onPress={() => void load()}><Text style={styles.link}>Thử lại</Text></TouchableOpacity></View>}
     {!loading && !error && history.length === 0 && <Text style={styles.empty}>Bạn chưa có lượt đi nào được ghi nhận.</Text>}
     {history.map(item => (
       <View key={item.id} style={styles.history}>

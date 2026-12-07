@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -22,12 +21,22 @@ import { Colors } from './constants/colors';
 import { dienGiaiLyDo } from './constants/lyDoSoatVe';
 import { useKetNoiMayChu } from './services/ketNoi';
 import { headerInset, Icon } from './components/MobileUi';
+import { showToast, ToastViewport } from './components/Toast';
 import { apiClient } from './services/api';
-import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi } from './services/khoSoatVe';
+import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi, boQuaSuKienLoi } from './services/khoSoatVe';
 import type { GoiKiemTra } from './services/soatVeOffline.mjs';
 
 type Device = { id: number; tenThietBi: string };
-type Trip = { id: number; tuyenXeId: number; maTuyen?: string; tenTuyen: string; bienSo: string };
+type Trip = {
+  id: number;
+  tuyenXeId: number;
+  maTuyen?: string;
+  tenTuyen: string;
+  chieu?: string;
+  tenLoTrinh?: string;
+  gioKhoiHanhDuKien?: string;
+  bienSo: string;
+};
 type DropdownOption = { id: number | null; title: string; badge?: string; detail?: string };
 
 const allRoutes = { id: null, title: 'Tất cả tuyến đang chạy' };
@@ -139,7 +148,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   const [message, setMessage] = useState('Tải dữ liệu khi có mạng trước khi quét.');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [syncStats, setSyncStats] = useState<{ choXuLy: number; biLoi: number; daDongBo: number } | null>(null);
+  const [syncStats, setSyncStats] = useState<{ choXuLy: number; biLoi: number; daDongBo: number; danhSachLoi?: { event_id: string; server_reason: string | null; scanned_at: string }[] } | null>(null);
   const screenScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const lock = useRef(false);
   const dangTuDongBo = useRef(false);
@@ -312,13 +321,13 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   // Tra cứu khẩn cấp (Online)
   async function xuLyTraCuu() {
     if (isOffline) {
-      Alert.alert('Chế độ ngoại tuyến', 'Chức năng tra cứu khẩn cấp theo CCCD/SĐT yêu cầu kết nối mạng trực tuyến.');
+      showToast('Chức năng tra cứu khẩn cấp theo CCCD/SĐT yêu cầu kết nối mạng trực tuyến.', 'warning');
       return;
     }
     if (!pack) return;
     const kw = lookupKeyword.trim();
     if (!kw) {
-      Alert.alert('Thông báo', 'Vui lòng nhập số CCCD (12 chữ số) hoặc số điện thoại.');
+      showToast('Vui lòng nhập số CCCD (12 chữ số) hoặc số điện thoại.', 'warning');
       return;
     }
     const isCccd = /^\d{12}$/.test(kw);
@@ -335,10 +344,10 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       if (res.data.statusCode === 200) {
         setLookupResult(res.data.data);
       } else {
-        Alert.alert('Kết quả', res.data.message || 'Không tìm thấy dữ liệu.');
+        showToast(res.data.message || 'Không tìm thấy dữ liệu.', 'warning');
       }
     } catch (e: any) {
-      Alert.alert('Lỗi tra cứu', e.message || 'Không thể kết nối đến máy chủ.');
+      showToast(e.message || 'Không thể kết nối đến máy chủ.', 'error');
     } finally {
       setLookupLoading(false);
     }
@@ -359,18 +368,18 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
 
       if (res.data.statusCode === 200 && res.data.data.hopLe) {
         try { await successSound.seekTo(0); successSound.play(); } catch {}
-        Alert.alert('Thành công', 'Đã ghi nhận lượt đi hợp lệ cho hành khách!');
+        showToast('Đã ghi nhận lượt đi hợp lệ cho hành khách!', 'success');
         setMessage(`Xác nhận thủ công thành công vé ${maVe.slice(0, 8)}...`);
         setLookupModal(false);
         setLookupResult(null);
         setLookupKeyword('');
       } else {
         try { await failureSound.seekTo(0); failureSound.play(); } catch {}
-        Alert.alert('Từ chối lượt đi', res.data.data?.thongBao || res.data.message || 'Vé không hợp lệ');
+        showToast(res.data.data?.thongBao || res.data.message || 'Vé không hợp lệ', 'error');
       }
     } catch (e: any) {
       try { await failureSound.seekTo(0); failureSound.play(); } catch {}
-      Alert.alert('Lỗi xác nhận', e.message || 'Không thể xác nhận lượt đi.');
+      showToast(e.message || 'Không thể xác nhận lượt đi.', 'error');
     } finally {
       setLookupLoading(false);
     }
@@ -379,7 +388,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   // Khóa vé nghi ngờ
   async function xuLyKhoaVe() {
     if (!ticketToLock || !lockReason.trim()) {
-      Alert.alert('Thông báo', 'Vui lòng nhập lý do khóa vé nghi ngờ.');
+      showToast('Vui lòng nhập lý do khóa vé nghi ngờ.', 'warning');
       return;
     }
     try {
@@ -391,17 +400,17 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       });
 
       if (res.data.statusCode === 200) {
-        Alert.alert('Thành công', 'Vé đã được chuyển sang trạng thái Tạm khóa để đối soát.');
+        showToast('Vé đã được chuyển sang trạng thái Tạm khóa để đối soát.', 'success');
         setLockModal(false);
         setTicketToLock(null);
         setLockReason('');
         // Refresh lại kết quả tra cứu
         void xuLyTraCuu();
       } else {
-        Alert.alert('Lỗi', res.data.message || 'Không thể khóa vé.');
+        showToast(res.data.message || 'Không thể khóa vé.', 'error');
       }
     } catch (e: any) {
-      Alert.alert('Lỗi', e.message || 'Không thể khóa vé.');
+      showToast(e.message || 'Không thể khóa vé.', 'error');
     } finally {
       setLockLoading(false);
     }
@@ -431,9 +440,9 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         <Text accessibilityRole="header" style={styles.screenTitle}>Soát vé SmartBus</Text>
       </View>
       <View style={[styles.connection, isOffline && styles.connectionOffline]}>
-        <Icon name={isOffline ? 'cloud-offline-outline' : 'wifi-outline'} color={isOffline ? Colors.warningText : Colors.successText} size={18} />
+        <Icon name={isOffline ? 'cloud-offline-outline' : 'cloud-done-outline'} color={isOffline ? Colors.warningText : Colors.successText} size={18} />
         <Text style={[styles.connectionText, isOffline && { color: Colors.warningText }]}>
-          {isOffline ? 'Chế độ ngoại tuyến' : 'Đang trực tuyến'}
+          {isOffline ? 'Ngoại tuyến · soát vé bằng gói đã tải' : 'Trực tuyến · đã kết nối máy chủ'}
         </Text>
       </View>
 
@@ -471,6 +480,29 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             >
               <Text style={styles.retryFailedBtnText}>Thử lại sự kiện lỗi ({syncStats.biLoi})</Text>
             </TouchableOpacity>
+          )}
+          {syncStats.biLoi > 0 && (
+            <>
+              {syncStats.danhSachLoi?.map(item => (
+                <Text key={item.event_id} style={styles.cardSubtitle}>
+                  {new Date(item.scanned_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}: {item.server_reason || 'Không rõ lý do'}
+                </Text>
+              ))}
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.btnSecondary}
+                disabled={busy}
+                onPress={async () => {
+                  if (!db) return;
+                  await boQuaSuKienLoi(db);
+                  const stats = await layThongKeDongBo(db).catch(() => null);
+                  if (stats) setSyncStats(stats);
+                  showToast('Đã bỏ qua sự kiện lỗi.', 'success');
+                }}
+              >
+                <Text style={styles.btnSecondaryText}>Bỏ qua sự kiện lỗi</Text>
+              </TouchableOpacity>
+            </>
           )}
         </View>
       )}
@@ -510,14 +542,20 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
           <SearchableDropdown
             label="Chuyến xe đang chạy"
             placeholder="Chọn chuyến xe"
-            searchLabel="Tìm theo biển số xe"
+            searchLabel="Tìm theo lộ trình, biển số xe"
             emptyLabel="Chưa có chuyến đang chạy."
-            options={visibleTrips.map(item => ({
-              id: item.id,
-              title: item.tenTuyen,
-              badge: routes.get(item.tuyenXeId)?.badge,
-              detail: `Biển số xe: ${item.bienSo}`,
-            }))}
+            options={visibleTrips.map(item => {
+              const chieuText = item.chieu === 'Ve' ? 'Lượt về' : item.chieu === 'Di' ? 'Lượt đi' : '';
+              const gio = item.gioKhoiHanhDuKien
+                ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(item.gioKhoiHanhDuKien) ? item.gioKhoiHanhDuKien : `${item.gioKhoiHanhDuKien}Z`).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+                : '';
+              return {
+                id: item.id,
+                title: item.tenLoTrinh || item.tenTuyen,
+                badge: `Chuyến #${item.id}${chieuText ? ` · ${chieuText}` : ''}`,
+                detail: `Biển số: ${item.bienSo}${gio ? ` · Xuất bến: ${gio}` : ''}`,
+              };
+            })}
             value={trip}
             disabled={busy}
             onSelect={setTrip}
@@ -592,23 +630,47 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         </View>
       )}
 
-      {scanning && (
-        <View style={styles.cameraBox} onLayout={() => screenScroll.current?.scrollToEnd({ animated: false })}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={({ data }) => void onScan(data)}
-          />
-          <TouchableOpacity style={styles.closeCamBtn} onPress={() => setScanning(false)}>
-            <Icon name="close" color={Colors.white} size={16} />
-            <Text style={styles.closeCamText}>Tắt camera</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
       <TouchableOpacity style={styles.btnLogout} onPress={onLogout}>
         <Text style={styles.btnLogoutText}>Đăng xuất tài khoản</Text>
       </TouchableOpacity>
+
+      {/* Modal Quét Camera QR */}
+      <Modal visible={scanning} animationType="fade" transparent onRequestClose={() => setScanning(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Quét mã QR vé</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Đóng camera quét vé"
+                style={styles.iconButton}
+                onPress={() => setScanning(false)}
+              >
+                <Icon name="close" color={Colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.modalSubtitle}>Đưa mã QR của hành khách vào giữa khung để xác thực.</Text>
+
+            <View style={styles.cameraModalBox}>
+              {scanning && (
+                <CameraView
+                  style={StyleSheet.absoluteFill}
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={({ data }) => void onScan(data)}
+                />
+              )}
+              <View pointerEvents="none" style={styles.scanGuideOverlay}>
+                <View style={styles.scanGuide} />
+              </View>
+            </View>
+
+            <TouchableOpacity style={styles.closeBtn} onPress={() => setScanning(false)}>
+              <Icon name="close" color={Colors.textSecondary} size={16} />
+              <Text style={styles.closeBtnText}>Tắt camera</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Modal Tra Cứu Khẩn Cấp */}
       <Modal visible={lookupModal} animationType="slide" transparent onRequestClose={() => setLookupModal(false)}>
@@ -715,6 +777,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             </TouchableOpacity>
           </View>
         </View>
+        <ToastViewport />
       </Modal>
 
       {/* Modal Nhập lý do Tạm khóa vé */}
@@ -757,6 +820,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             </View>
           </View>
         </View>
+        <ToastViewport />
       </Modal>
     </ScrollView>
   );
@@ -811,9 +875,9 @@ const styles = StyleSheet.create({
   btnDanger: { ...centeredAction, backgroundColor: Colors.dangerSurface, borderWidth: 1, borderColor: Colors.danger },
   btnDangerText: { flexShrink: 1, textAlign: 'center', color: Colors.dangerText, fontWeight: '700', fontSize: 14 },
   disabled: { opacity: 0.52 },
-  cameraBox: { height: 300, borderRadius: 16, overflow: 'hidden', marginTop: 8 },
-  closeCamBtn: { ...centeredAction, position: 'absolute', top: 12, right: 12, backgroundColor: Colors.scrim, borderRadius: 999 },
-  closeCamText: { color: Colors.white, fontSize: 13, fontWeight: '700' },
+  cameraModalBox: { height: 320, borderRadius: 14, overflow: 'hidden', marginTop: 12, backgroundColor: '#000' },
+  scanGuideOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center' },
+  scanGuide: { width: 210, height: 210, borderRadius: 16, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' },
   btnLogout: { ...centeredAction, alignSelf: 'center' },
   btnLogoutText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '700' },
   modalOverlay: { flex: 1, backgroundColor: Colors.scrim, justifyContent: 'center', alignItems: 'center', padding: 16 },

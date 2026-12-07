@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { Icon, InputField, SelectField, footerInset, headerInset, type IconName } from './components/MobileUi';
+import { showToast, ToastViewport } from './components/Toast';
 import { StepPager, formStyles, type StepPagerHandle } from './components/StepPager';
 import { Colors } from './constants/colors';
 import {
@@ -45,7 +46,6 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
   const [method, setMethod] = useState<PhuongThucXacThuc | null>(null);
   const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -69,7 +69,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
         setWard(t.maPhuongXa ?? null);
         setAddress(t.diaChi || '');
         applyVerification(t);
-      } catch (e: any) { setError(e.message || 'Không tải được thông tin.'); }
+      } catch (e: any) { showToast(e.message || 'Không tải được thông tin.', 'error'); }
     })();
   }, []);
 
@@ -79,9 +79,9 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
   }, [province]);
 
   async function save() {
-    if (province && wards.length > 0 && !ward) { setError('Vui lòng chọn phường/xã.'); return; }
+    if (province && wards.length > 0 && !ward) { showToast('Vui lòng chọn phường/xã.', 'warning'); return; }
     try {
-      setBusy(true); setError('');
+      setBusy(true);
       const res = await capNhatThongTin({
         hoTen: name.trim(),
         email: email.trim(),
@@ -95,46 +95,46 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
       onUpdated({ ...user, ...res.data });
       setSavedCccd(res.data.cccd || '');
       applyVerification(res.data);
-      Alert.alert('Đã lưu', 'Thông tin hành chính đã được cập nhật. Tiếp tục xác thực định danh.');
+      showToast('Thông tin hành chính đã được cập nhật. Tiếp tục xác thực định danh.', 'success');
       pager.current?.goToStep(1);
-    } catch (e: any) { setError(e.message || 'Không lưu được thông tin.'); }
+    } catch (e: any) { showToast(e.message || 'Không lưu được thông tin.', 'error'); }
     finally { setBusy(false); }
   }
 
   async function verify(phuongThuc: PhuongThucXacThuc, duongDan?: string) {
     try {
-      setBusy(true); setError('');
+      setBusy(true);
       const res = await xacThucDinhDanh(phuongThuc, duongDan);
       if (res.statusCode !== 200) throw new Error(res.message);
       setMethod(res.data.phuongThucXacThuc);
       setVerifiedAt(res.data.ngayXacThuc);
-      Alert.alert('Xác thực thành công', `Tài khoản đã được định danh qua ${phuongThucLabels[phuongThuc]}.`);
-    } catch (e: any) { setError(e.message || 'Xác thực không thành công.'); }
+      showToast(`Tài khoản đã được định danh qua ${phuongThucLabels[phuongThuc]}.`, 'success');
+    } catch (e: any) { showToast(e.message || 'Xác thực không thành công.', 'error'); }
     finally { setBusy(false); }
   }
 
   async function uploadAndVerify(file: { uri: string; name: string; type: string }) {
     try {
-      setBusy(true); setError('');
+      setBusy(true);
       const up = await taiLenMinhChung(file);
       if (up.statusCode !== 200) throw new Error(up.message);
       await verify('CCCD', up.data.duongDan);
     } catch (e: any) {
-      setError(e.message || 'Không tải được ảnh CCCD.');
+      showToast(e.message || 'Không tải được ảnh CCCD.', 'error');
       setBusy(false);
     }
   }
 
   function ensureCccd() {
     if (/^\d{12}$/.test(savedCccd)) return true;
-    setError('Vui lòng nhập và lưu số CCCD (12 chữ số) ở bước Thông tin hành chính trước.');
+    showToast('Vui lòng nhập và lưu số CCCD (12 chữ số) ở bước Thông tin hành chính trước.', 'warning');
     pager.current?.goToStep(0);
     return false;
   }
 
   async function openCamera() {
     if (!ensureCccd()) return;
-    if (!permission?.granted && !(await requestPermission()).granted) { setError('Cần quyền camera để chụp CCCD.'); return; }
+    if (!permission?.granted && !(await requestPermission()).granted) { showToast('Cần quyền camera để chụp CCCD.', 'warning'); return; }
     setCameraOpen(true);
   }
 
@@ -145,7 +145,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
       if (photo?.uri) await uploadAndVerify({ uri: photo.uri, name: `cccd_${Date.now()}.jpg`, type: 'image/jpeg' });
     } catch (e: any) {
       setCameraOpen(false);
-      setError(e.message || 'Không chụp được ảnh.');
+      showToast(e.message || 'Không chụp được ảnh.', 'error');
     }
   }
 
@@ -154,7 +154,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
     const res = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true });
     if (res.canceled || !res.assets?.length) return;
     const file = res.assets[0];
-    if (file.size && file.size > 5 * 1024 * 1024) { setError('Ảnh vượt quá 5MB.'); return; }
+    if (file.size && file.size > 5 * 1024 * 1024) { showToast('Ảnh vượt quá 5MB.', 'warning'); return; }
     await uploadAndVerify({ uri: file.uri, name: file.name, type: file.mimeType || 'image/jpeg' });
   }
 
@@ -243,7 +243,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
 
   return (
     <>
-      <StepPager ref={pager} pages={pages} error={error} busy={busy} />
+      <StepPager ref={pager} pages={pages} busy={busy} />
       <Modal visible={cameraOpen} animationType="slide" onRequestClose={() => setCameraOpen(false)}>
         <View style={styles.cameraWrap}>
           <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" />
@@ -260,6 +260,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
             </TouchableOpacity>
           </View>
         </View>
+        <ToastViewport />
       </Modal>
     </>
   );

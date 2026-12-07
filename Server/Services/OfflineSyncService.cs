@@ -55,10 +55,12 @@ public sealed class OfflineSyncService(SmartBusDbContext db, OfflineQrValidation
         var reason = item.chapNhanTaiThietBi ? check.Reason
             : item.maLyDoTaiThietBi != null && LyDoTuChoiTaiThietBi.Contains(item.maLyDoTaiThietBi) ? item.maLyDoTaiThietBi : "THIET_BI_TU_CHOI";
         var stale = accepted && ticket!.trangThai != "HoatDong";
-        var duplicate = accepted && (ticket!.maLoaiVe == ChinhSachTuyen.TheMienPhi
-            ? await ChinhSachTuyen.DaCoLuotTrongChuyenAsync(db, ticket.id, session.chuyenXeId)
-            : await db.LuotDis.AnyAsync(x => x.veId == ticket.id && x.trangThai == "HopLe" &&
-                (ticket.maLoaiVe == "VeLuot" || x.buocThoiGian == check.TimeStep)));
+        var duplicate = accepted && await db.LuotDis.AnyAsync(x =>
+            x.veId == ticket!.id && x.trangThai == "HopLe" &&
+            (ticket.maLoaiVe == "VeLuot" ||
+             (check.TimeStep != null && x.buocThoiGian == check.TimeStep) ||
+             (ticket.maLoaiVe == ChinhSachTuyen.TheMienPhi &&
+              x.NhatKyQuetVe.PhienSoatVe.chuyenXeId == session.chuyenXeId)));
         if (duplicate) { accepted = false; reason = "QUET_TRUNG"; }
         else if (stale) reason = "STALE_REVOCATION";
         var sequence = (await db.NhatKyQuetVes.Where(x => x.thietBiSoatVeId == session.thietBiSoatVeId)

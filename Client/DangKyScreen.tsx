@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { BrandHeader, ErrorBanner, Icon, InputField } from './components/MobileUi';
+import { BrandHeader, Icon, InputField } from './components/MobileUi';
+import { showToast } from './components/Toast';
 import { dangKy } from './services/xacThucService';
 import { Colors } from './constants/colors';
 
@@ -13,19 +14,18 @@ export default function DangKyScreen({ onBack, onRegistered }: { onBack: () => v
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
 
   async function submit() {
-    if (!name.trim() || (!email.trim() && !phone.trim())) { setError('Nhập họ tên và ít nhất email hoặc số điện thoại.'); return; }
-    if (password.length < 8) { setError('Mật khẩu phải có ít nhất 8 ký tự.'); return; }
-    if (password !== confirm) { setError('Mật khẩu xác nhận chưa khớp.'); return; }
+    if (!name.trim() || (!email.trim() && !phone.trim())) { showToast('Nhập họ tên và ít nhất email hoặc số điện thoại.', 'warning'); return; }
+    if (password.length < 8) { showToast('Mật khẩu phải có ít nhất 8 ký tự.', 'warning'); return; }
+    if (password !== confirm) { showToast('Mật khẩu xác nhận chưa khớp.', 'warning'); return; }
     try {
-      setBusy(true); setError('');
+      setBusy(true);
       const res = await dangKy({ hoTen: name.trim(), email: email.trim(), soDienThoai: phone.trim(), cccd: cccd.trim(), matKhau: password });
-      if (res.statusCode !== 200) { setError(res.message); return; }
-      Alert.alert('Đăng ký thành công', 'Hãy đăng nhập bằng tài khoản vừa tạo.');
+      if (res.statusCode !== 200) { showToast(res.message, 'error'); return; }
+      showToast('Hãy đăng nhập bằng tài khoản vừa tạo.', 'success');
       onRegistered(email.trim() || phone.trim());
-    } catch (e: any) { setError(e.message || 'Không thể kết nối máy chủ.'); }
+    } catch (e: any) { showToast(e.message || 'Không thể kết nối máy chủ.', 'error'); }
     finally { setBusy(false); }
   }
 
@@ -41,7 +41,6 @@ export default function DangKyScreen({ onBack, onRegistered }: { onBack: () => v
         <View style={styles.card}>
           <Text accessibilityRole="header" style={styles.title}>Đăng ký hành khách</Text>
           <Text style={styles.subtitle}>Nhập họ tên và ít nhất một thông tin liên hệ.</Text>
-          {!!error && <ErrorBanner message={error} />}
           <InputField label="Họ và tên *" icon="person-outline" value={name} onChangeText={setName} autoCapitalize="words" />
           <InputField label="Email" icon="mail-outline" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
           <InputField label="Số điện thoại" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />

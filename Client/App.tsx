@@ -8,7 +8,6 @@ import {
   ScrollView,
   ActivityIndicator,
   useWindowDimensions,
-  Alert,
   AppState,
   Modal,
   Pressable,
@@ -20,7 +19,8 @@ import SoatVeScreen from './SoatVeScreen';
 import DangKyScreen from './DangKyScreen';
 import HoSoHanhKhach from './HoSoHanhKhach';
 import HoSoCaNhan from './HoSoCaNhan';
-import { BrandHeader, ErrorBanner, footerInset, headerInset, Icon, InputField } from './components/MobileUi';
+import { BrandHeader, footerInset, headerInset, Icon, InputField } from './components/MobileUi';
+import { showToast, ToastViewport } from './components/Toast';
 import { TraCuuTuyen, LichSuChuyen } from './TuyenVaLichSu';
 import { Colors } from './constants/colors';
 import * as Crypto from 'expo-crypto';
@@ -56,7 +56,6 @@ export default function App() {
   const [taiKhoan, setTaiKhoan] = useState('');
   const [matKhau, setMatKhau] = useState('');
   const [dangTai, setDangTai] = useState<boolean>(false);
-  const [thongBaoLoi, setThongBaoLoi] = useState<string>('');
 
   // Dieu huong trong Trang Chu: 'trangChu' | 'capNhatThongTin' | 'traCuuTuyen' | 'taoQr' | 'lichSuChuyen' | 'quetQrXe'
   const [manHinhCon, setManHinhCon] = useState<string>('trangChu');
@@ -74,7 +73,6 @@ export default function App() {
   const [xeDaNhanDien, setXeDaNhanDien] = useState<any | null>(null);
   const [cheDoVi, setCheDoVi] = useState<'mienPhi' | 'tinhPhi'>('tinhPhi');
   const [chonViVisible, setChonViVisible] = useState(false);
-  const [loiMienPhi, setLoiMienPhi] = useState('');
 
   // Quản lý độ sáng ban đầu trước khi bật màn QR
   const originalBrightnessRef = useRef<number | null>(null);
@@ -108,7 +106,7 @@ export default function App() {
           setCheDoKetNoi('Offline');
         } else if (res.trangThai === 'HetHan') {
           setNguoiDungHienTai(null);
-          setThongBaoLoi(res.thongBao || 'Phiên đăng nhập đã hết hạn.');
+          showToast(res.thongBao || 'Phiên đăng nhập đã hết hạn.', 'warning');
         }
       } catch {
         // Giữ ở màn hình đăng nhập nếu lỗi
@@ -123,7 +121,7 @@ export default function App() {
     let timer: any;
     if (manHinhCon === 'taoQr' && veChon) {
       if (__DEV__) {
-        ScreenCapture.allowScreenCaptureAsync().catch(() => {});
+        ScreenCapture.preventScreenCaptureAsync().catch(() => {});
       } else {
         ScreenCapture.preventScreenCaptureAsync().catch(() => {});
       }
@@ -181,7 +179,6 @@ export default function App() {
   const xuLyDangNhap = async () => {
     try {
       setDangTai(true);
-      setThongBaoLoi('');
       const res = await dangNhap(taiKhoan.trim(), matKhau);
       if (res.statusCode === 200) {
         await luuPhienDangNhap(res.data.token, res.data.nguoiDung);
@@ -189,10 +186,10 @@ export default function App() {
         setCheDoKetNoi('Online');
         setManHinhCon('trangChu');
       } else {
-        setThongBaoLoi(res.message || 'Tài khoản hoặc mật khẩu không đúng');
+        showToast(res.message || 'Tài khoản hoặc mật khẩu không đúng', 'error');
       }
     } catch (e: any) {
-      setThongBaoLoi(e.message || 'Không thể kết nối đến máy chủ ngrok');
+      showToast(e.message || 'Không thể kết nối đến máy chủ ngrok', 'error');
     } finally {
       setDangTai(false);
     }
@@ -250,7 +247,7 @@ export default function App() {
         } else {
           setDanhSachVe([]);
           setVeChon(null);
-          Alert.alert('Không thể tải ví', e.message || 'Vui lòng đăng nhập lại.');
+          showToast(e.message || 'Vui lòng đăng nhập lại.', 'error');
         }
       } finally {
         setDangTai(false);
@@ -262,14 +259,13 @@ export default function App() {
     setChonViVisible(false);
     setXeDaNhanDien(null);
     setCheDoVi('mienPhi');
-    setLoiMienPhi('');
     setManHinhCon('taoQr');
     if (!nguoiDungHienTai) return;
     const dungTheDaLuu = async () => {
       const cached = (await docViOffline(nguoiDungHienTai.id).catch(() => [])).filter((v) => v.maLoaiVe === MA_THE_MIEN_PHI);
       setDanhSachVe(cached);
       setVeChon(cached[0] || null);
-      if (cached.length === 0) setLoiMienPhi('Chưa có thẻ miễn phí lưu trên máy. Hãy kết nối mạng và mở lại mục này một lần.');
+      if (cached.length === 0) showToast('Chưa có thẻ miễn phí lưu trên máy. Hãy kết nối mạng và mở lại mục này một lần.', 'warning');
     };
     try {
       setDangTai(true);
@@ -286,7 +282,7 @@ export default function App() {
       if (e?.statusCode === 0) { await dungTheDaLuu(); return; }
       setDanhSachVe([]);
       setVeChon(null);
-      setLoiMienPhi(e?.message || 'Không lấy được thẻ đi xe miễn phí.');
+      showToast(e?.message || 'Không lấy được thẻ đi xe miễn phí.', 'error');
     } finally {
       setDangTai(false);
     }
@@ -307,14 +303,14 @@ export default function App() {
         .map((g) => ({ giaVeId: g.id, tenLoaiVe: g.tenLoaiVe, tenNhomDoiTuong: g.tenNhomDoiTuong, giaThucThu: g.giaThucThu }));
       setXeDaNhanDien({ bienSoXe: duLieu.bienSo, tenTuyen: `${chuyen.maTuyen} · ${chuyen.tenTuyen}`, danhSachGiaVe });
     } catch (e: any) {
-      Alert.alert('Không tải được giá vé', e?.message || 'Vui lòng thử lại.');
+      showToast(e?.message || 'Vui lòng thử lại.', 'error');
     }
   };
 
   const xuLyBatDauMuaVe = async (giaVeId: number, tenLoaiVe?: string, tenTuyen?: string) => {
     if (!nguoiDungHienTai) return;
     if (cheDoKetNoi === 'Offline') {
-      Alert.alert('Chế độ ngoại tuyến', 'Không thể mua vé khi ngoại tuyến. Vui lòng kết nối Internet để tiếp tục.');
+      showToast('Không thể mua vé khi ngoại tuyến. Vui lòng kết nối Internet để tiếp tục.', 'warning');
       return;
     }
 
@@ -324,7 +320,7 @@ export default function App() {
       const res = await taoDonHang({ nguoiDungId: nguoiDungHienTai.id, giaVeId, soLuong: 1, maYeuCau });
       if (res.statusCode === 200) {
         if (res.data.trangThai === 'MienPhi') {
-          Alert.alert('Thành công', 'Vé miễn phí 100% đã được cấp vào ví!');
+          showToast('Vé miễn phí 100% đã được cấp vào ví!', 'success');
           setXeDaNhanDien(null);
           moTaoQr();
         } else {
@@ -338,10 +334,10 @@ export default function App() {
           setModalThanhToanVisible(true);
         }
       } else {
-        Alert.alert('Lỗi tạo đơn', res.message || 'Không thể tạo đơn hàng');
+        showToast(res.message || 'Không thể tạo đơn hàng', 'error');
       }
     } catch (e: any) {
-      Alert.alert('Lỗi', e.message || 'Không thể mua vé');
+      showToast(e.message || 'Không thể mua vé', 'error');
     } finally {
       setDangTai(false);
     }
@@ -370,7 +366,7 @@ export default function App() {
   // 1. GIAO DIỆN CHƯA ĐĂNG NHẬP: MÀN HÌNH LOGIN
   // ==========================================
   if (!nguoiDungHienTai) {
-    if (dangKyMoi) return <DangKyScreen onBack={() => setDangKyMoi(false)} onRegistered={(account) => { setTaiKhoan(account); setMatKhau(''); setThongBaoLoi(''); setDangKyMoi(false); }} />;
+    if (dangKyMoi) return <DangKyScreen onBack={() => setDangKyMoi(false)} onRegistered={(account) => { setTaiKhoan(account); setMatKhau(''); setDangKyMoi(false); }} />;
     return (
       <View style={styles.container}>
         <StatusBar style="light" />
@@ -381,7 +377,6 @@ export default function App() {
             <View style={styles.card}>
               <Text accessibilityRole="header" style={styles.formTitle}>Đăng nhập</Text>
 
-              {!!thongBaoLoi && <ErrorBanner message={thongBaoLoi} />}
 
               <InputField
                 label="Tài khoản"
@@ -445,7 +440,7 @@ export default function App() {
 
   function moQuetQrMuaNhanh() {
     if (cheDoKetNoi === 'Offline') {
-      Alert.alert('Chế độ ngoại tuyến', 'Không thể nhận diện xe buýt khi ngoại tuyến. Vui lòng kết nối Internet.');
+      showToast('Không thể nhận diện xe buýt khi ngoại tuyến. Vui lòng kết nối Internet.', 'warning');
       return;
     }
     layDanhSachBieuGia().then((res) => { if (res.statusCode === 200) setDanhSachGia(res.data); });
@@ -547,7 +542,7 @@ export default function App() {
                 style={styles.gridSquare}
                 onPress={() => {
                   if (cheDoKetNoi === 'Offline') {
-                    Alert.alert('Chế độ ngoại tuyến', 'Chức năng hồ sơ hành khách yêu cầu kết nối mạng trực tuyến.');
+                    showToast('Chức năng hồ sơ hành khách yêu cầu kết nối mạng trực tuyến.', 'warning');
                     return;
                   }
                   setManHinhCon('capNhatThongTin');
@@ -564,7 +559,7 @@ export default function App() {
                 style={styles.gridSquare}
                 onPress={() => {
                   if (cheDoKetNoi === 'Offline') {
-                    Alert.alert('Chế độ ngoại tuyến', 'Chức năng hồ sơ ưu tiên yêu cầu kết nối mạng trực tuyến.');
+                    showToast('Chức năng hồ sơ ưu tiên yêu cầu kết nối mạng trực tuyến.', 'warning');
                     return;
                   }
                   setManHinhCon('hoSoUuTien');
@@ -606,7 +601,7 @@ export default function App() {
                 style={styles.gridSquare}
                 onPress={() => {
                   if (cheDoKetNoi === 'Offline') {
-                    Alert.alert('Chế độ ngoại tuyến', 'Xem lịch sử chuyến đi yêu cầu kết nối mạng.');
+                    showToast('Xem lịch sử chuyến đi yêu cầu kết nối mạng.', 'warning');
                     return;
                   }
                   setManHinhCon('lichSuChuyen');
@@ -636,7 +631,7 @@ export default function App() {
               style={styles.backButton}
               onPress={() => {
                 if (cheDoKetNoi === 'Offline') {
-                  Alert.alert('Chế độ ngoại tuyến', 'Không thể nhận diện xe buýt khi ngoại tuyến. Vui lòng kết nối Internet.');
+                  showToast('Không thể nhận diện xe buýt khi ngoại tuyến. Vui lòng kết nối Internet.', 'warning');
                   return;
                 }
                 setManHinhCon('quetQrXe');
@@ -655,7 +650,7 @@ export default function App() {
               cheDoVi === 'mienPhi' ? (
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>Cần xác thực định danh</Text>
-                  <Text style={styles.emptyText}>{loiMienPhi || 'Từ 01/10/2026, hành khách cần xác thực bằng CCCD, VNeID, thẻ ngân hàng hoặc ví điện tử để đi miễn phí 134 tuyến.'}</Text>
+                  <Text style={styles.emptyText}>Từ 01/10/2026, hành khách cần xác thực bằng CCCD, VNeID, thẻ ngân hàng hoặc ví điện tử để đi miễn phí 134 tuyến.</Text>
                   <TouchableOpacity accessibilityRole="button" style={styles.buyBtn} onPress={() => setManHinhCon('capNhatThongTin')}>
                     <Text style={styles.buyBtnText}>Xác thực ngay</Text>
                   </TouchableOpacity>
@@ -833,6 +828,7 @@ export default function App() {
             <Icon name="chevron-forward" size={17} />
           </TouchableOpacity>
         </View>
+        <ToastViewport />
       </Modal>
 
       {/* Modal Thanh toán mô phỏng 3 trạng thái */}
