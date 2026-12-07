@@ -29,13 +29,6 @@ secrets.json
 
 !db_backup/*.bak
 
-# Chi luu ma nguon tren GitHub; tai lieu, bao cao va test giu tren may
-Server.Tests/
-docs/
-context/
-word/
+# Ban sao luu CSDL co du lieu ca nhan demo: chep tay sang may moi, khong dua len GitHub
 db_backup/
-mp3/
-*.drawio
-CONTEXT_*.md
-SETUP_MAY_MOI.md
+~$*
