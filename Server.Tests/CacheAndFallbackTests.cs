@@ -97,7 +97,7 @@ public class CacheAndFallbackTests
         Assert.True(mockCache.Count > 0);
 
         // Lần 2: Đã có cache -> Cache hit
-        var cachedData = await mockCache.GetAsync<List<TuyenXeListItemDto>>("smartbus:cache:tuyen-xe:tat-ca");
+        var cachedData = await mockCache.GetAsync<List<TuyenXeListItemDto>>($"smartbus:cache:tuyen-xe:tat-ca:{ChinhSachTuyen.HomNay:yyyyMMdd}");
         Assert.NotNull(cachedData);
 
         // Thêm một tuyến test để kiểm tra Invalidate cache
@@ -116,7 +116,7 @@ public class CacheAndFallbackTests
         {
             await service.luuTuyenXe(dto);
             // Cache phải bị xóa sau khi lưu
-            var afterSave = await mockCache.GetAsync<List<TuyenXeListItemDto>>("smartbus:cache:tuyen-xe:tat-ca");
+            var afterSave = await mockCache.GetAsync<List<TuyenXeListItemDto>>($"smartbus:cache:tuyen-xe:tat-ca:{ChinhSachTuyen.HomNay:yyyyMMdd}");
             Assert.Null(afterSave);
         }
         finally
@@ -141,7 +141,7 @@ public class CacheAndFallbackTests
         Assert.NotNull(fares1);
         Assert.True(mockCache.Count > 0);
 
-        var cachedFares = await mockCache.GetAsync<List<BieuGiaListItemDto>>("smartbus:cache:bieu-gia:0");
+        var cachedFares = await mockCache.GetAsync<List<BieuGiaListItemDto>>($"smartbus:cache:bieu-gia-vung-hoan:0:tat-ca:{ChinhSachTuyen.HomNay:yyyyMMdd}");
         Assert.NotNull(cachedFares);
     }
 }

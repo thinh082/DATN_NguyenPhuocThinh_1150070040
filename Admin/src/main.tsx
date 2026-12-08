@@ -54,6 +54,7 @@ type Page =
   | 'profiles'
   | 'tickets'
   | 'orders'
+  | 'refunds'
   | 'scans'
   | 'alerts';
 
@@ -198,6 +199,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
     fields: [
       { key: 'giaGoc', label: 'Giá gốc (đ)', type: 'number', required: true },
       { key: 'soTienMienGiam', label: 'Số tiền miễn giảm (đ)', type: 'number', required: true },
+      { key: 'phanTramHoan', label: '% hoàn khi hủy (để trống nếu không cho hủy)', type: 'number' },
     ],
     title: 'Biểu giá',
     desc: 'Giá vé theo tuyến và nhóm hành khách.',
@@ -210,6 +212,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['giaGoc', 'Giá gốc'],
       ['soTienMienGiam', 'Miễn giảm'],
       ['giaThucThu', 'Thực thu'],
+      ['phanTramHoan', '% hoàn khi hủy'],
     ],
   },
   users: {
@@ -305,6 +308,13 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['ngayTao', 'Ngày tạo'],
     ],
   },
+  refunds: {
+    title: 'Yêu cầu hoàn tiền',
+    desc: 'Theo dõi và xử lý hoàn tiền cho vé đã hủy.',
+    endpoint: '/api/Admin/yeu-cau-hoan-tien',
+    icon: CircleDollarSign,
+    columns: [],
+  },
   scans: {
     title: 'Nhật ký soát vé',
     desc: 'Theo dõi các sự kiện quét và đồng bộ.',
@@ -356,6 +366,7 @@ const nav: { label: string; items: { id: Page; label: string; icon: React.Elemen
       { id: 'profiles', label: 'Hồ sơ ưu tiên', icon: FileCheck2 },
       { id: 'tickets', label: 'Vé điện tử', icon: Ticket },
       { id: 'orders', label: 'Đơn hàng', icon: CreditCard },
+      { id: 'refunds', label: 'Yêu cầu hoàn tiền', icon: CircleDollarSign },
     ],
   },
   {
@@ -931,6 +942,7 @@ function ViewPatternModal({ patternId, close }: { patternId: number; close: () =
 }
 
 function format(value: unknown, key = ''): string {
+  if (key === 'phanTramHoan') return value == null ? 'Không cho hủy' : `${value}%`;
   if (key === 'tenChinhSach' && !value) return 'Tính phí';
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return key === 'canXacMinh' ? (value ? 'Có' : 'Không') : value ? 'Hoạt động' : 'Tạm khóa';
@@ -1395,7 +1407,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
         f.type === 'boolean'
           ? value === 'true'
           : f.type === 'number'
-          ? Number(value)
+          ? (f.key === 'phanTramHoan' && value === '' ? null : Number(value))
           : value;
     }
     if (page === 'users' && editing.id) delete payload.matKhau;
@@ -1804,7 +1816,9 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
                         <input
                           name={f.key}
                           type={f.type || 'text'}
-                          step={f.type === 'number' ? 'any' : undefined}
+                          step={f.key === 'phanTramHoan' ? '0.01' : f.type === 'number' ? 'any' : undefined}
+                          min={f.key === 'phanTramHoan' ? 0 : undefined}
+                          max={f.key === 'phanTramHoan' ? 100 : undefined}
                           required={f.required}
                           defaultValue={editing[f.key] ?? ''}
                         />
@@ -1824,6 +1838,185 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+const refundStates = { ChoHoanTien: 'Chờ hoàn tiền', DaHoanTien: 'Đã hoàn tiền', TuChoi: 'Từ chối' };
+type RefundState = keyof typeof refundStates;
+type RefundRow = {
+  id: number;
+  hoTen: string;
+  maDonHang: string;
+  maVe: string;
+  trangThai: RefundState;
+  soTienHoan: number;
+  nganHang: string;
+  soTaiKhoan: string;
+  taoLuc: string;
+};
+type RefundDetail = RefundRow & {
+  tenChuTaiKhoan: string;
+  sdtLienHe: string;
+  lyDo: string | null;
+  soTienVe: number;
+  phanTramHoan: number;
+  maGiaoDichHoan: string | null;
+  ghiChuXuLy: string | null;
+};
+
+function RefundDetails({ id, close, done }: { id: number; close: () => void; done: () => void }) {
+  const [detail, setDetail] = useState<RefundDetail | null>(null);
+  const [error, setError] = useState('');
+  const [mode, setMode] = useState<'da-hoan' | 'tu-choi' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const endpoint = `${sections.refunds.endpoint}/${id}`;
+  useEffect(() => {
+    let active = true;
+    api<RefundDetail>(endpoint, { cache: 'no-store' })
+      .then((data) => { if (active) setDetail(data); })
+      .catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [endpoint]);
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!mode || busy) return;
+    const values = new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      await post(`${endpoint}/${mode}`, {
+        maGiaoDichHoan: values.get('maGiaoDichHoan'),
+        ghiChu: values.get('ghiChu'),
+      });
+      showToast('Đã cập nhật yêu cầu hoàn tiền.', 'success');
+      done();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể cập nhật yêu cầu.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={() => { if (!busy) close(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="refund-title" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-heading">
+          <h2 id="refund-title">Yêu cầu hoàn tiền #{id}</h2>
+          <button className="icon-button" aria-label="Đóng" disabled={busy} onClick={close}><X size={18} /></button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {!detail && !error && <p>Đang tải chi tiết…</p>}
+        {detail && <>
+          <dl className="form-grid">
+            {[
+              ['Trạng thái', refundStates[detail.trangThai]],
+              ['Hành khách', detail.hoTen],
+              ['Đơn hàng', detail.maDonHang],
+              ['Mã vé', detail.maVe],
+              ['Đã trả', `${detail.soTienVe.toLocaleString('vi-VN')} đ`],
+              ['Số tiền hoàn', `${detail.soTienHoan.toLocaleString('vi-VN')} đ (${detail.phanTramHoan}%)`],
+              ['Ngân hàng', detail.nganHang],
+              ['Số tài khoản', detail.soTaiKhoan],
+              ['Chủ tài khoản', detail.tenChuTaiKhoan],
+              ['Điện thoại', detail.sdtLienHe],
+              ['Lý do hủy', detail.lyDo],
+              ['Mã giao dịch', detail.maGiaoDichHoan],
+              ['Ghi chú xử lý', detail.ghiChuXuLy],
+            ].filter(([, value]) => value).map(([label, value]) => (
+              <div key={label}><dt>{label}</dt><dd style={{ margin: 0, overflowWrap: 'anywhere' }}><strong>{value}</strong></dd></div>
+            ))}
+          </dl>
+          {detail.trangThai === 'ChoHoanTien' && (mode ? (
+            <form key={mode} onSubmit={save}>
+              <div className="form-grid">
+                {mode === 'da-hoan' && <label>Mã giao dịch chuyển khoản<input autoFocus name="maGiaoDichHoan" maxLength={100} required /></label>}
+                <label>{mode === 'tu-choi' ? 'Lý do từ chối' : 'Ghi chú (tùy chọn)'}
+                  <textarea name="ghiChu" autoFocus={mode === 'tu-choi'} maxLength={500} required={mode === 'tu-choi'} />
+                </label>
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="btn outline" disabled={busy} onClick={() => { setMode(null); setError(''); }}>Quay lại</button>
+                <button className="btn primary" disabled={busy}>{mode === 'da-hoan' ? 'Xác nhận đã chuyển khoản' : 'Xác nhận từ chối'}</button>
+              </div>
+            </form>
+          ) : (
+            <div className="modal-actions">
+              <button className="btn outline" onClick={() => setMode('tu-choi')}>Từ chối</button>
+              <button className="btn primary" onClick={() => setMode('da-hoan')}>Đã chuyển khoản</button>
+            </div>
+          ))}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+function RefundsPage() {
+  const [status, setStatus] = useState<RefundState | ''>('');
+  const [pageNo, setPageNo] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [result, setResult] = useState<{ danhSach: RefundRow[]; tongSo: number } | null>(null);
+  const [error, setError] = useState('');
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const pageSize = 20;
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ trang: String(pageNo), soLuong: String(pageSize) });
+    if (status) params.set('trangThai', status);
+    api<{ danhSach: RefundRow[]; tongSo: number }>(`${sections.refunds.endpoint}?${params}`)
+      .then((data) => {
+        if (!active) return;
+        const lastPage = Math.max(1, Math.ceil(data.tongSo / pageSize));
+        if (pageNo > lastPage) setPageNo(lastPage);
+        else setResult(data);
+      })
+      .catch((e) => { if (active) setError(e.message); });
+    return () => { active = false; };
+  }, [pageNo, status, reload]);
+
+  const clear = () => { setError(''); setResult(null); };
+  return (
+    <>
+      <div className="page-heading">
+        <div><h1>{sections.refunds.title}</h1><p>{sections.refunds.desc}</p></div>
+      </div>
+      <div className="panel">
+        <div className="table-toolbar form-grid">
+          <label>Trạng thái
+            <select value={status} onChange={(e) => { clear(); setPageNo(1); setStatus(e.target.value as RefundState | ''); }}>
+              <option value="">Tất cả</option>
+              {Object.entries(refundStates).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        {error && <p role="alert">{error} <button className="btn outline" onClick={() => { clear(); setReload(reload + 1); }}>Thử lại</button></p>}
+        {!error && !result && <p role="status">Đang tải yêu cầu…</p>}
+        {result && <>
+          <div className="table-wrap">
+            <table>
+              <thead><tr>{['Yêu cầu', 'Hành khách', 'Số tiền hoàn', 'Tài khoản', 'Trạng thái', 'Thao tác'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>
+                {result.danhSach.map((row) => (
+                  <tr key={row.id}>
+                    <td>#{row.id}</td><td>{row.hoTen}</td><td>{row.soTienHoan.toLocaleString('vi-VN')} đ</td>
+                    <td>{row.nganHang} · {row.soTaiKhoan}</td><td>{refundStates[row.trangThai]}</td>
+                    <td><div className="row-actions"><button onClick={() => setDetailId(row.id)}>Xem chi tiết</button></div></td>
+                  </tr>
+                ))}
+                {result.danhSach.length === 0 && <tr><td colSpan={6}>Chưa có yêu cầu hoàn tiền.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={pageNo} total={result.tongSo} totalPages={Math.ceil(result.tongSo / pageSize)}
+            from={(pageNo - 1) * pageSize + 1} to={Math.min(pageNo * pageSize, result.tongSo)}
+            onChange={(page) => { clear(); setPageNo(page); }} />
+        </>}
+      </div>
+      {detailId != null && <RefundDetails key={detailId} id={detailId} close={() => setDetailId(null)}
+        done={() => { setDetailId(null); clear(); setReload(reload + 1); }} />}
     </>
   );
 }
@@ -1931,7 +2124,7 @@ function App() {
         </header>
 
         <main className="content">
-          {page === 'overview' ? <Dashboard go={setPage} /> : <DataPage key={page} page={page} />}
+          {page === 'overview' ? <Dashboard go={setPage} /> : page === 'refunds' ? <RefundsPage /> : <DataPage key={page} page={page} />}
           <footer className="content-footer">
             <span>© 2026 SmartBus · Hệ thống quản lý vé xe buýt</span>
             <span>Trung tâm điều hành <span className="footer-dot">●</span></span>

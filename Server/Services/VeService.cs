@@ -13,16 +13,21 @@ public interface IVeService
     Task<dynamic> layDanhSachBieuGia(int? tuyenXeId, bool chiTinhPhi = false);
     Task<dynamic> layHoacCapTheMienPhi(int nguoiDungId);
     Task<dynamic> taoDonHang(TaoDonHangDto thongTin);
+    Task<dynamic> layMocChang(int tuyenXeId);
+    Task<GiaChangDto> tinhGiaChang(int giaVeId, int loTrinhId, short tuThuTu, short denThuTu);
     Task<dynamic> thanhToanDonHang(ThanhToanDonHangDto thongTin);
     Task<dynamic> thanhToanGiaLap(int userId, ThanhToanGiaLapDto thongTin);
     Task<dynamic> phatHanhVe(long donHangId);
     Task<dynamic> layDanhSachVeNguoiDung(int nguoiDungId);
     Task<dynamic> layChiTietVeQrDong(Guid maVe);
+    Task<DieuKienHuyVeDto> layDieuKienHuy(int nguoiDungId, Guid maVe);
+    Task<dynamic> huyVe(int nguoiDungId, HuyVeDto thongTin);
+    Task<dynamic> layYeuCauHoanTien(int nguoiDungId);
     Task<dynamic> khoaVe(KhoaVeDto thongTin);
     Task<dynamic> layLichSuLuotDi(int nguoiDungId);
 }
 
-public class VeService : IVeService
+public partial class VeService : IVeService
 {
     private readonly SmartBusDbContext _context;
     private readonly IMatMaService _matMaService;
@@ -35,6 +40,81 @@ public class VeService : IVeService
         _matMaService = matMaService;
         _signingKeys = signingKeys;
         _cache = cache;
+    }
+
+    private static bool cungChang(ChiTietDonHang chiTiet, TaoDonHangDto thongTin) =>
+        chiTiet.loTrinhId == thongTin.loTrinhId && chiTiet.tuThuTu == thongTin.tuThuTu && chiTiet.denThuTu == thongTin.denThuTu;
+
+    public async Task<dynamic> layMocChang(int tuyenXeId)
+    {
+        var now = DateTime.UtcNow;
+        var tuyen = await _context.TuyenXes.AsNoTracking().Where(x => x.id == tuyenXeId && x.trangThai)
+            .Select(x => new { x.maTuyen, x.tenTuyen, x.cuLyKm, x.gioBatDau, x.gioKetThuc })
+            .FirstOrDefaultAsync() ?? throw new ArgumentException("Không tìm thấy tuyến đang hoạt động.");
+        var loTrinhs = await _context.LoTrinhs.AsNoTracking()
+            .Where(x => x.tuyenXeId == tuyenXeId && x.hieuLucTu <= now && (x.hieuLucDen == null || x.hieuLucDen > now))
+            .OrderBy(x => x.chieu).ThenByDescending(x => x.phienBan).ThenByDescending(x => x.id)
+            .Select(x => new
+            {
+                x.id, x.chieu, x.tenLoTrinh,
+                moc = _context.MocLoTrinhs.Where(m => m.loTrinhId == x.id).OrderBy(m => m.thuTu)
+                    .Select(m => new { m.thuTu, m.tenDiem, m.vung }).ToList()
+            }).ToListAsync();
+        var mucGia = await _context.MucGiaChangs.AsNoTracking().Where(x => x.tuyenXeId == tuyenXeId)
+            .OrderBy(x => x.bac).Select(x => new { x.bac, x.giaGoc }).ToListAsync();
+        return new { tuyen, loTrinhs, mucGia };
+    }
+
+    public async Task<GiaChangDto> tinhGiaChang(int giaVeId, int loTrinhId, short tuThuTu, short denThuTu)
+    {
+        var giaVe = await _context.GiaVes.AsNoTracking().FirstOrDefaultAsync(x => x.id == giaVeId && x.trangThai)
+            ?? throw new ArgumentException("Không tìm thấy biểu giá vé hợp lệ.");
+        if (giaVe.maLoaiVe != "VeLuot" || giaVe.tuyenXeId == null)
+            throw new ArgumentException("Chỉ vé lượt của tuyến tính phí mới tính giá theo chặng.");
+
+        var now = DateTime.UtcNow;
+        var loTrinh = await _context.LoTrinhs.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.id == loTrinhId && x.tuyenXeId == giaVe.tuyenXeId && x.hieuLucTu <= now && (x.hieuLucDen == null || x.hieuLucDen > now))
+            ?? throw new ArgumentException("Lộ trình không thuộc tuyến của biểu giá hoặc đã hết hiệu lực.");
+
+        if (tuThuTu >= denThuTu)
+            throw new ArgumentException("Điểm xuống phải nằm sau điểm lên theo chiều chạy.");
+        var moc = await _context.MocLoTrinhs.AsNoTracking()
+            .Where(x => x.loTrinhId == loTrinh.id && (x.thuTu == tuThuTu || x.thuTu == denThuTu))
+            .OrderBy(x => x.thuTu).ToListAsync();
+        if (moc.Count != 2) throw new ArgumentException("Điểm lên hoặc điểm xuống không thuộc lộ trình.");
+        var len = moc[0];
+        var xuong = moc[1];
+        var soVung = GiaVung.TinhBac(len.vung, xuong.vung);
+
+        var bac = await _context.MucGiaChangs.AsNoTracking()
+            .Where(x => x.tuyenXeId == giaVe.tuyenXeId).ToListAsync();
+        if (bac.Count < 2 || bac.Max(x => x.giaGoc) != giaVe.giaGoc)
+            throw new ArgumentException("Tuyến chưa có bảng giá theo chặng phù hợp với biểu giá vé.");
+        if (len.vung < 1 || xuong.vung > bac.Count || soVung < 1)
+            throw new ArgumentException("Dữ liệu vùng của lộ trình không hợp lệ.");
+        var bacApDung = bac.FirstOrDefault(x => x.bac == soVung)
+            ?? throw new ArgumentException("Không có mức giá phù hợp với chặng đã chọn.");
+
+        var mienGiam = GiaVung.TinhMienGiam(bacApDung.giaGoc, giaVe.giaGoc, giaVe.soTienMienGiam);
+
+        return new GiaChangDto
+        {
+            giaVeId = giaVe.id,
+            loTrinhId = loTrinh.id,
+            tuThuTu = tuThuTu,
+            denThuTu = denThuTu,
+            tenTramLen = len.tenDiem,
+            tenTramXuong = xuong.tenDiem,
+            vungLen = len.vung,
+            vungXuong = xuong.vung,
+            soVungDiQua = (byte)soVung,
+            soMucGia = bac.Count,
+            giaGoc = bacApDung.giaGoc,
+            soTienMienGiam = mienGiam,
+            giaThucThu = bacApDung.giaGoc - mienGiam,
+            canCuChinhSach = bacApDung.canCuChinhSach
+        };
     }
 
     public async Task<dynamic> layLichSuLuotDi(int nguoiDungId)
@@ -57,8 +137,9 @@ public class VeService : IVeService
 
     public async Task<dynamic> layDanhSachBieuGia(int? tuyenXeId, bool chiTinhPhi = false)
     {
+        var now = DateTime.UtcNow;
         var ngay = ChinhSachTuyen.HomNay;
-        string cacheKey = $"smartbus:cache:bieu-gia:{tuyenXeId ?? 0}:{(chiTinhPhi ? "tinh-phi" : "tat-ca")}:{ngay:yyyyMMdd}";
+        string cacheKey = $"smartbus:cache:bieu-gia-vung-hoan:{tuyenXeId ?? 0}:{(chiTinhPhi ? "tinh-phi" : "tat-ca")}:{ngay:yyyyMMdd}";
         if (_cache != null)
         {
             var cached = await _cache.GetAsync<List<BieuGiaListItemDto>>(cacheKey);
@@ -83,11 +164,23 @@ public class VeService : IVeService
                 tenTuyen = x.tuyenXe != null ? x.tuyenXe.tenTuyen : "Toàn mạng lưới",
                 maTuyen = x.tuyenXe != null ? x.tuyenXe.maTuyen : null,
                 giaGoc = x.giaGoc,
+                phanTramHoan = x.phanTramHoan,
                 soTienMienGiam = x.soTienMienGiam,
                 giaThucThu = x.giaGoc - x.soTienMienGiam,
-                canCuChinhSach = x.canCuChinhSach
+                canCuChinhSach = x.canCuChinhSach,
+                giaChangThapNhat = x.maLoaiVe == "VeLuot" &&
+                    _context.MucGiaChangs.Count(b => b.tuyenXeId == x.tuyenXeId) >= 2 &&
+                    _context.MucGiaChangs.Where(b => b.tuyenXeId == x.tuyenXeId).Max(b => (decimal?)b.giaGoc) == x.giaGoc &&
+                    _context.LoTrinhs.Any(l => l.tuyenXeId == x.tuyenXeId && l.hieuLucTu <= now &&
+                        (l.hieuLucDen == null || l.hieuLucDen > now) &&
+                        _context.MocLoTrinhs.Count(m => m.loTrinhId == l.id) >= 2)
+                    ? _context.MucGiaChangs.Where(b => b.tuyenXeId == x.tuyenXeId && b.bac == 1).Select(b => (decimal?)b.giaGoc).FirstOrDefault()
+                    : null
             })
             .ToListAsync();
+
+        foreach (var gia in danhSach)
+            gia.coGiaChang = gia.giaChangThapNhat.HasValue;
 
         if (_cache != null)
         {
@@ -121,7 +214,7 @@ public class VeService : IVeService
             if (existing != null)
             {
                 var detail = existing.ChiTietDonHangs.FirstOrDefault();
-                if (detail != null && detail.giaVeId == thongTin.giaVeId && detail.soLuong == thongTin.soLuong)
+                if (detail != null && detail.giaVeId == thongTin.giaVeId && detail.soLuong == thongTin.soLuong && cungChang(detail, thongTin))
                 {
                     var phaiThu = existing.tongGiaGoc - existing.tongMienGiam;
                     return new
@@ -168,8 +261,15 @@ public class VeService : IVeService
             }
         }
 
-        var donGiaGoc = giaVe.giaGoc;
-        var mienGiamMoiVe = giaVe.soTienMienGiam;
+        var coChang = thongTin.loTrinhId.HasValue || thongTin.tuThuTu.HasValue || thongTin.denThuTu.HasValue;
+        if (coChang && !(thongTin.loTrinhId.HasValue && thongTin.tuThuTu.HasValue && thongTin.denThuTu.HasValue))
+            throw new ArgumentException("Vé theo chặng phải có đủ lộ trình, trạm lên và trạm xuống.");
+        var chang = coChang
+            ? await tinhGiaChang(giaVe.id, thongTin.loTrinhId!.Value, thongTin.tuThuTu!.Value, thongTin.denThuTu!.Value)
+            : null;
+
+        var donGiaGoc = chang?.giaGoc ?? giaVe.giaGoc;
+        var mienGiamMoiVe = chang?.soTienMienGiam ?? giaVe.soTienMienGiam;
         var tongGiaGoc = donGiaGoc * thongTin.soLuong;
         var tongMienGiam = mienGiamMoiVe * thongTin.soLuong;
         var phaiThanhToan = tongGiaGoc - tongMienGiam;
@@ -203,7 +303,7 @@ public class VeService : IVeService
                 if (concurrentOrder != null && concurrentOrder.nguoiDungId == thongTin.nguoiDungId)
                 {
                     var detail = concurrentOrder.ChiTietDonHangs.FirstOrDefault();
-                    if (detail != null && detail.giaVeId == thongTin.giaVeId && detail.soLuong == thongTin.soLuong)
+                    if (detail != null && detail.giaVeId == thongTin.giaVeId && detail.soLuong == thongTin.soLuong && cungChang(detail, thongTin))
                     {
                         return new
                         {
@@ -227,7 +327,13 @@ public class VeService : IVeService
             giaVeId = giaVe.id,
             soLuong = thongTin.soLuong,
             donGiaGoc = donGiaGoc,
-            mienGiamMoiVe = mienGiamMoiVe
+            mienGiamMoiVe = mienGiamMoiVe,
+            loTrinhId = chang?.loTrinhId,
+            tuThuTu = chang?.tuThuTu,
+            denThuTu = chang?.denThuTu,
+            tenTramLen = chang?.tenTramLen,
+            tenTramXuong = chang?.tenTramXuong,
+            soVungDiQua = chang?.soVungDiQua
         };
 
         await _context.ChiTietDonHangs.AddAsync(chiTiet);
@@ -571,13 +677,16 @@ public class VeService : IVeService
             .Include(x => x.maLoaiVeNavigation)
             .Include(x => x.nhomDoiTuong)
             .Include(x => x.tuyenXe)
+            .Include(x => x.chiTietDonHang).ThenInclude(x => x.giaVe)
             .OrderByDescending(x => x.id)
+            .Select(x => new { Ve = x, DaDi = x.LuotDis.Any(d => d.trangThai == "HopLe") })
             .ToListAsync();
 
         var ketQua = new List<dynamic>();
 
-        foreach (var v in danhSach)
+        foreach (var item in danhSach)
         {
+            var v = item.Ve;
             var biMat = _matMaService.GiaiMaAes(v.biMatTotpMaHoa);
             var maTotp = _matMaService.TinhMaTotp(biMat, now, v.chuKyTotpGiay, v.soChuSoTotp);
             var soGiayConLai = _matMaService.TinhSoGiayConLai(now, v.chuKyTotpGiay);
@@ -594,9 +703,12 @@ public class VeService : IVeService
                 maLoaiVe = v.maLoaiVe,
                 tenTuyen = v.maLoaiVe == ChinhSachTuyen.TheMienPhi ? "134 tuyến miễn phí (NQ 09/2026)" : v.tuyenXe != null ? v.tuyenXe.tenTuyen : "Toàn mạng lưới",
                 maTuyen = v.tuyenXe != null ? v.tuyenXe.maTuyen : "ALL",
+                tenTramLen = v.chiTietDonHang.tenTramLen,
+                tenTramXuong = v.chiTietDonHang.tenTramXuong,
                 v.hieuLucTu,
                 v.hetHanLuc,
                 v.trangThai,
+                coTheHuy = tinhDieuKienHuy(v, item.DaDi, now).coTheHuy,
                 maTotpHienTai = maTotp,
                 soGiayConLai,
                 biMatTotp = Convert.ToBase64String(biMat),

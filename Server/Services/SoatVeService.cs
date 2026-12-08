@@ -247,7 +247,7 @@ public class SoatVeService : ISoatVeService
         };
     }
 
-    private static string CheSo(string? raw, int dau, int cuoi)
+    internal static string CheSo(string? raw, int dau, int cuoi)
     {
         if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
         var s = raw.Trim();

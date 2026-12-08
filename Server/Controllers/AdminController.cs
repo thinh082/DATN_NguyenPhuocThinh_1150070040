@@ -16,7 +16,7 @@ namespace Server.Controllers;
 [ApiController]
 [Authorize(Roles = "QuanTriVien")]
 [Route("api/[controller]")]
-public class AdminController(SmartBusDbContext db, ICacheService? cache = null) : ControllerBase
+public partial class AdminController(SmartBusDbContext db, ICacheService? cache = null) : ControllerBase
 {
     private static byte[] GenerateCsv(IEnumerable<string> headers, IEnumerable<IEnumerable<string>> rows)
     {
@@ -617,17 +617,20 @@ public class AdminController(SmartBusDbContext db, ICacheService? cache = null) 
             .Select(x => new { x.id, x.maDonHang, x.nguoiDung.hoTen, x.tongGiaGoc, x.tongMienGiam, x.trangThai, x.ngayTao }).ToListAsync()));
     }
 
-    public record GiaVeDto(int id, decimal giaGoc, decimal soTienMienGiam);
+    public record GiaVeDto(int id, decimal giaGoc, decimal soTienMienGiam, decimal? phanTramHoan = null);
 
     [HttpPost("gia-ve")]
     public async Task<IActionResult> CapNhatGiaVe([FromBody] GiaVeDto dto)
     {
         if (dto.giaGoc < 0 || dto.soTienMienGiam < 0 || dto.soTienMienGiam > dto.giaGoc)
             return BadRequest(KetQuaPhanHoi.ThatBai("Giá vé hoặc mức miễn giảm không hợp lệ.", 400));
+        if (dto.phanTramHoan is < 0 or > 100)
+            return BadRequest(KetQuaPhanHoi.ThatBai("Phần trăm hoàn phải từ 0 đến 100.", 400));
         var fare = await db.GiaVes.FindAsync(dto.id);
         if (fare == null) return NotFound();
         fare.giaGoc = dto.giaGoc;
         fare.soTienMienGiam = dto.soTienMienGiam;
+        fare.phanTramHoan = dto.phanTramHoan;
         await db.SaveChangesAsync();
 
         if (cache != null) await cache.RemoveByPrefixAsync("smartbus:cache:bieu-gia");

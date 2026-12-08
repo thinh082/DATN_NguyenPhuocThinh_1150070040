@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Server.Entities;
@@ -16,6 +16,8 @@ public partial class GiaVe
     public decimal giaGoc { get; set; }
 
     public decimal soTienMienGiam { get; set; }
+
+    public decimal? phanTramHoan { get; set; }
 
     public DateTime hieuLucTu { get; set; }
 

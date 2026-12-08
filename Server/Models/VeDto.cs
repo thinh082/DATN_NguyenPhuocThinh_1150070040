@@ -6,6 +6,27 @@ public class TaoDonHangDto
     public int giaVeId { get; set; }
     public short soLuong { get; set; } = 1;
     public Guid? maYeuCau { get; set; }
+    public int? loTrinhId { get; set; }
+    public short? tuThuTu { get; set; }
+    public short? denThuTu { get; set; }
+}
+
+public class GiaChangDto
+{
+    public int giaVeId { get; set; }
+    public int loTrinhId { get; set; }
+    public short tuThuTu { get; set; }
+    public short denThuTu { get; set; }
+    public string tenTramLen { get; set; } = string.Empty;
+    public string tenTramXuong { get; set; } = string.Empty;
+    public byte vungLen { get; set; }
+    public byte vungXuong { get; set; }
+    public byte soVungDiQua { get; set; }
+    public int soMucGia { get; set; }
+    public decimal giaGoc { get; set; }
+    public decimal soTienMienGiam { get; set; }
+    public decimal giaThucThu { get; set; }
+    public string? canCuChinhSach { get; set; }
 }
 
 public class ThanhToanDonHangDto
@@ -32,6 +53,7 @@ public class KhoaVeDto
 
 public class BieuGiaListItemDto
 {
+    public decimal? phanTramHoan { get; set; }
     public int id { get; set; }
     public string maLoaiVe { get; set; } = string.Empty;
     public string tenLoaiVe { get; set; } = string.Empty;
@@ -44,4 +66,6 @@ public class BieuGiaListItemDto
     public decimal soTienMienGiam { get; set; }
     public decimal giaThucThu { get; set; }
     public string? canCuChinhSach { get; set; }
+    public bool coGiaChang { get; set; }
+    public decimal? giaChangThapNhat { get; set; }
 }

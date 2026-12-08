@@ -123,7 +123,7 @@ public class MockPaymentAndOrderTests
         await using (db)
         {
             var userId = await db.NguoiDungs.Select(x => x.id).FirstAsync();
-            var fare = await db.GiaVes.FirstAsync(x => x.trangThai && !x.nhomDoiTuong.canXacMinh);
+            var fare = await db.GiaVes.FirstAsync(x => x.trangThai && !x.nhomDoiTuong.canXacMinh && x.giaGoc - x.soTienMienGiam > 0);
             var service = new VeService(db, new MatMaService(config), new SigningKeyService(config));
 
             var order = new DonHang
@@ -211,7 +211,7 @@ public class MockPaymentAndOrderTests
         await using (db)
         {
             var userId = await db.NguoiDungs.Select(x => x.id).FirstAsync();
-            var fare = await db.GiaVes.FirstAsync(x => x.trangThai && !x.nhomDoiTuong.canXacMinh);
+            var fare = await db.GiaVes.FirstAsync(x => x.trangThai && !x.nhomDoiTuong.canXacMinh && x.giaGoc - x.soTienMienGiam > 0);
             var service = new VeService(db, new MatMaService(config), new SigningKeyService(config));
 
             var order = new DonHang

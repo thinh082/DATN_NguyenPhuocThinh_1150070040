@@ -35,7 +35,65 @@ public class VeController : ControllerBase
         }
     }
 
-    [HttpGet("the-mien-phi")]
+    [Authorize(Roles = "HanhKhach")]
+    [HttpGet("dieu-kien-huy")]
+    public async Task<IActionResult> DieuKienHuy([FromQuery] Guid maVe)
+    {
+        try
+        {
+            var result = await _veService.layDieuKienHuy(int.Parse(User.FindFirst("id")!.Value), maVe);
+            return Ok(KetQuaPhanHoi.ThanhCong(result));
+        }
+        catch (KeyNotFoundException ex) { return NotFound(KetQuaPhanHoi.ThatBai(ex.Message, 404)); }
+    }
+
+    [Authorize(Roles = "HanhKhach")]
+    [HttpPost("huy-ve")]
+    public async Task<IActionResult> HuyVe([FromBody] HuyVeDto dto)
+    {
+        try
+        {
+            var result = await _veService.huyVe(int.Parse(User.FindFirst("id")!.Value), dto);
+            return Ok(KetQuaPhanHoi.ThanhCong(result, "Đã hủy vé – Chờ hoàn tiền"));
+        }
+        catch (KeyNotFoundException ex) { return NotFound(KetQuaPhanHoi.ThatBai(ex.Message, 404)); }
+        catch (ArgumentException ex) { return BadRequest(KetQuaPhanHoi.ThatBai(ex.Message, 400)); }
+        catch (InvalidOperationException ex) { return Conflict(KetQuaPhanHoi.ThatBai(ex.Message, 409)); }
+    }
+
+    [Authorize(Roles = "HanhKhach")]
+    [HttpGet("yeu-cau-hoan-tien-cua-toi")]
+    public async Task<IActionResult> YeuCauHoanTienCuaToi()
+    {
+        var result = await _veService.layYeuCauHoanTien(int.Parse(User.FindFirst("id")!.Value));
+        return Ok(KetQuaPhanHoi.ThanhCong(result));
+    }
+
+    [HttpGet("moc-chang")]
+    public async Task<IActionResult> layMocChang([FromQuery] int tuyenXeId)
+    {
+        try
+        {
+            var duLieu = await _veService.layMocChang(tuyenXeId);
+            return Ok(KetQuaPhanHoi.ThanhCong(duLieu, "Lấy chi tiết tuyến và mốc lộ trình thành công"));
+        }
+        catch (ArgumentException ex) { return BadRequest(KetQuaPhanHoi.ThatBai(ex.Message, 400)); }
+        catch (Exception ex) { return Ok(KetQuaPhanHoi.LoiHeThong(ex)); }
+    }
+
+    [HttpGet("gia-chang")]
+    public async Task<IActionResult> tinhGiaChang([FromQuery] int giaVeId, [FromQuery] int loTrinhId, [FromQuery] short tuThuTu, [FromQuery] short denThuTu)
+    {
+        try
+        {
+            var duLieu = await _veService.tinhGiaChang(giaVeId, loTrinhId, tuThuTu, denThuTu);
+            return Ok(KetQuaPhanHoi.ThanhCong(duLieu, "Tính giá vé theo chặng thành công"));
+        }
+        catch (ArgumentException ex) { return BadRequest(KetQuaPhanHoi.ThatBai(ex.Message, 400)); }
+        catch (Exception ex) { return Ok(KetQuaPhanHoi.LoiHeThong(ex)); }
+    }
+
+        [HttpGet("the-mien-phi")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> layTheMienPhi()
     {

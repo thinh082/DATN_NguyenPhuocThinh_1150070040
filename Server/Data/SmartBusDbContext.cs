@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Server.Entities;
@@ -21,6 +21,8 @@ public partial class SmartBusDbContext : DbContext
     public virtual DbSet<DonHang> DonHangs { get; set; }
 
     public virtual DbSet<GiaVe> GiaVes { get; set; }
+    public virtual DbSet<MocLoTrinh> MocLoTrinhs { get; set; }
+    public virtual DbSet<MucGiaChang> MucGiaChangs { get; set; }
     public virtual DbSet<GoiSoatVe> GoiSoatVes { get; set; }
     public virtual DbSet<XuLySuKienOffline> XuLySuKienOfflines { get; set; }
 
@@ -41,6 +43,8 @@ public partial class SmartBusDbContext : DbContext
     public virtual DbSet<NguoiDung> NguoiDungs { get; set; }
 
     public virtual DbSet<NhatKyQuetVe> NhatKyQuetVes { get; set; }
+
+    public virtual DbSet<YeuCauHuyVe> YeuCauHuyVes { get; set; }
 
     public virtual DbSet<NhatKyThuHoiVe> NhatKyThuHoiVes { get; set; }
 
@@ -141,6 +145,37 @@ public partial class SmartBusDbContext : DbContext
                 .HasForeignKey(d => d.giaVeId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK__ChiTietDo__giaVe__07C12930");
+
+            entity.Property(e => e.tenTramLen).HasMaxLength(200);
+            entity.Property(e => e.tenTramXuong).HasMaxLength(200);
+
+            entity.HasOne(d => d.loTrinh).WithMany()
+                .HasForeignKey(d => d.loTrinhId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_ChiTietDonHang_loTrinh");
+        });
+
+        modelBuilder.Entity<MocLoTrinh>(entity =>
+        {
+            entity.ToTable("MocLoTrinh");
+            entity.HasIndex(e => new { e.loTrinhId, e.thuTu }, "UQ_MocLoTrinh_thuTu").IsUnique();
+            entity.Property(e => e.tenDiem).HasMaxLength(200);
+            entity.HasOne(e => e.loTrinh).WithMany()
+                .HasForeignKey(e => e.loTrinhId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_MocLoTrinh_loTrinh");
+        });
+
+        modelBuilder.Entity<MucGiaChang>(entity =>
+        {
+            entity.ToTable("MucGiaChang");
+            entity.HasIndex(e => new { e.tuyenXeId, e.bac }, "UQ_MucGiaChang_bac").IsUnique();
+            entity.Property(e => e.giaGoc).HasColumnType("decimal(18, 2)");
+            entity.Property(e => e.canCuChinhSach).HasMaxLength(500);
+            entity.HasOne(e => e.tuyenXe).WithMany()
+                .HasForeignKey(e => e.tuyenXeId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_MucGiaChang_tuyen");
         });
 
         modelBuilder.Entity<ChuyenXe>(entity =>
@@ -208,6 +243,7 @@ public partial class SmartBusDbContext : DbContext
         modelBuilder.Entity<GiaVe>(entity =>
         {
             entity.ToTable("GiaVe");
+            entity.Property(e => e.phanTramHoan).HasPrecision(5, 2);
 
             entity.HasIndex(e => new { e.maLoaiVe, e.nhomDoiTuongId, e.tuyenXeId, e.hieuLucTu }, "IX_GiaVe_traCuu");
 
@@ -372,6 +408,7 @@ public partial class SmartBusDbContext : DbContext
             entity.ToTable("LuotDi");
 
             entity.HasIndex(e => new { e.trangThai, e.congNhanLuc }, "IX_LuotDi_baoCao");
+            entity.HasIndex(e => new { e.veId, e.trangThai }, "IX_LuotDi_ve_trangThai");
 
             entity.HasIndex(e => e.nhatKyQuetVeId, "UQ_LuotDi_nhatKy").IsUnique();
 
@@ -523,6 +560,28 @@ public partial class SmartBusDbContext : DbContext
                 .HasForeignKey(d => new { d.phienSoatVeId, d.thietBiSoatVeId })
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_NhatKyQuetVe_phien");
+        });
+
+        modelBuilder.Entity<YeuCauHuyVe>(entity =>
+        {
+            entity.ToTable("YeuCauHuyVe");
+            entity.HasIndex(e => e.veId).IsUnique();
+            entity.Property(e => e.soTienVe).HasPrecision(18, 2);
+            entity.Property(e => e.phanTramHoan).HasPrecision(5, 2);
+            entity.Property(e => e.soTienHoan).HasPrecision(18, 2);
+            entity.Property(e => e.lyDo).HasMaxLength(500);
+            entity.Property(e => e.nganHang).HasMaxLength(100);
+            entity.Property(e => e.tenChuTaiKhoan).HasMaxLength(150);
+            entity.Property(e => e.sdtLienHe).HasColumnType("varchar(15)");
+            entity.Property(e => e.soTaiKhoanMaHoa).HasMaxLength(512);
+            entity.Property(e => e.soTaiKhoanCuoi).HasColumnType("char(4)");
+            entity.Property(e => e.trangThai).HasColumnType("varchar(20)");
+            entity.Property(e => e.maGiaoDichHoan).HasColumnType("varchar(100)");
+            entity.Property(e => e.ghiChuXuLy).HasMaxLength(500);
+            entity.HasOne(e => e.ve).WithMany().HasForeignKey(e => e.veId).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(e => e.donHang).WithMany().HasForeignKey(e => e.donHangId).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(e => e.nguoiDung).WithMany().HasForeignKey(e => e.nguoiDungId).OnDelete(DeleteBehavior.ClientSetNull);
+            entity.HasOne(e => e.nguoiXuLy).WithMany().HasForeignKey(e => e.nguoiXuLyId);
         });
 
         modelBuilder.Entity<NhatKyThuHoiVe>(entity =>

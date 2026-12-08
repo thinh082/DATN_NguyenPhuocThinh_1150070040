@@ -25,6 +25,8 @@ import { TraCuuTuyen, LichSuChuyen } from './TuyenVaLichSu';
 import { Colors } from './constants/colors';
 import * as Crypto from 'expo-crypto';
 import ThanhToanMoPhongModal, { DonHangThanhToan } from './ThanhToanMoPhongModal';
+import { HuyVeModal, YeuCauHoanTienModal } from './HuyVeModal';
+import ChiTietMuaVeModal, { BieuGiaMuaVe } from './ChiTietMuaVeModal';
 import QuetQrXeScreen from './QuetQrXeScreen';
 import {
   dangNhap,
@@ -36,7 +38,7 @@ import {
 } from './services/xacThucService';
 import { useKetNoiMayChu } from './services/ketNoi';
 import { taoQrOffline, luuViOffline, docViOffline } from './services/viVeOffline';
-import { layDanhSachVeCuaToi, layDanhSachBieuGia, layTheMienPhi, taoDonHang, VeDienTu, BieuGia, MA_THE_MIEN_PHI } from './services/veService';
+import { layDanhSachVeCuaToi, layDanhSachBieuGia, layTheMienPhi, taoDonHang, VeDienTu, BieuGia, MA_THE_MIEN_PHI, ChangDaChon } from './services/veService';
 
 const ticketStatusLabels: Record<string, string> = {
   HoatDong: 'Đang hoạt động',
@@ -63,6 +65,8 @@ export default function App() {
   // Du lieu nghiep vu
   const [danhSachVe, setDanhSachVe] = useState<VeDienTu[]>([]);
   const [danhSachGia, setDanhSachGia] = useState<BieuGia[]>([]);
+  const [veCanHuy, setVeCanHuy] = useState<VeDienTu | null>(null);
+  const [xemHoanTien, setXemHoanTien] = useState(false);
   const [veChon, setVeChon] = useState<VeDienTu | null>(null);
   const [demLui, setDemLui] = useState<number>(30);
   const [qrHienTai, setQrHienTai] = useState<string>('');
@@ -71,6 +75,7 @@ export default function App() {
   const [donHangCanThanhToan, setDonHangCanThanhToan] = useState<DonHangThanhToan | null>(null);
   const [modalThanhToanVisible, setModalThanhToanVisible] = useState(false);
   const [xeDaNhanDien, setXeDaNhanDien] = useState<any | null>(null);
+  const [bieuGiaMuaVe, setBieuGiaMuaVe] = useState<BieuGiaMuaVe | null>(null);
   const [cheDoVi, setCheDoVi] = useState<'mienPhi' | 'tinhPhi'>('tinhPhi');
   const [chonViVisible, setChonViVisible] = useState(false);
 
@@ -300,14 +305,14 @@ export default function App() {
       const res = await layDanhSachBieuGia(chuyen.tuyenXeId, true);
       const danhSachGiaVe = (res.statusCode === 200 ? res.data : [])
         .filter((g) => g.tuyenXeId === chuyen.tuyenXeId)
-        .map((g) => ({ giaVeId: g.id, tenLoaiVe: g.tenLoaiVe, tenNhomDoiTuong: g.tenNhomDoiTuong, giaThucThu: g.giaThucThu }));
-      setXeDaNhanDien({ bienSoXe: duLieu.bienSo, tenTuyen: `${chuyen.maTuyen} · ${chuyen.tenTuyen}`, danhSachGiaVe });
+        .map((g) => ({ giaVeId: g.id, tenLoaiVe: g.tenLoaiVe, tenNhomDoiTuong: g.tenNhomDoiTuong, maTuyen: g.maTuyen, giaGoc: g.giaGoc, giaThucThu: g.giaThucThu, coGiaChang: g.coGiaChang, giaChangThapNhat: g.giaChangThapNhat }));
+      setXeDaNhanDien({ bienSoXe: duLieu.bienSo, tuyenXeId: chuyen.tuyenXeId, chieu: chuyen.chieu, maTuyen: chuyen.maTuyen, tenTuyen: chuyen.tenTuyen, danhSachGiaVe });
     } catch (e: any) {
       showToast(e?.message || 'Vui lòng thử lại.', 'error');
     }
   };
 
-  const xuLyBatDauMuaVe = async (giaVeId: number, tenLoaiVe?: string, tenTuyen?: string) => {
+  const xuLyBatDauMuaVe = async (giaVeId: number, tenLoaiVe?: string, tenTuyen?: string, chang?: ChangDaChon) => {
     if (!nguoiDungHienTai) return;
     if (cheDoKetNoi === 'Offline') {
       showToast('Không thể mua vé khi ngoại tuyến. Vui lòng kết nối Internet để tiếp tục.', 'warning');
@@ -317,7 +322,10 @@ export default function App() {
     try {
       setDangTai(true);
       const maYeuCau = Crypto.randomUUID();
-      const res = await taoDonHang({ nguoiDungId: nguoiDungHienTai.id, giaVeId, soLuong: 1, maYeuCau });
+      const res = await taoDonHang({
+        nguoiDungId: nguoiDungHienTai.id, giaVeId, soLuong: 1, maYeuCau,
+        ...(chang && { loTrinhId: chang.loTrinhId, tuThuTu: chang.tuThuTu, denThuTu: chang.denThuTu }),
+      });
       if (res.statusCode === 200) {
         if (res.data.trangThai === 'MienPhi') {
           showToast('Vé miễn phí 100% đã được cấp vào ví!', 'success');
@@ -329,7 +337,7 @@ export default function App() {
             maDonHang: res.data.maDonHang,
             phaiThanhToan: res.data.phaiThanhToan,
             tenLoaiVe,
-            tenTuyen,
+            tenTuyen: chang ? `${tenTuyen} (${chang.tenTramLen} → ${chang.tenTramXuong})` : tenTuyen,
           });
           setModalThanhToanVisible(true);
         }
@@ -646,6 +654,13 @@ export default function App() {
               <Text style={styles.walletModeText}>{cheDoVi === 'mienPhi' ? '134 tuyến xe buýt miễn phí · NQ 09/2026' : 'Các tuyến xe buýt tính phí'}</Text>
             </View>
 
+            {cheDoVi === 'tinhPhi' && cheDoKetNoi === 'Online' && (
+              <TouchableOpacity accessibilityRole="button" style={styles.backButton} onPress={() => setXemHoanTien(true)}>
+                <Icon name="wallet-outline" size={16} />
+                <Text style={styles.backButtonText}>Yêu cầu hoàn tiền của tôi</Text>
+              </TouchableOpacity>
+            )}
+
             {danhSachVe.length === 0 ? (
               cheDoVi === 'mienPhi' ? (
                 <View style={styles.card}>
@@ -704,6 +719,12 @@ export default function App() {
                       </View>
                     ) : null}
 
+                    {veChon.coTheHuy && cheDoKetNoi === 'Online' && (
+                      <TouchableOpacity accessibilityRole="button" style={styles.backButton} onPress={() => setVeCanHuy(veChon)}>
+                        <Text style={[styles.backButtonText, { color: Colors.dangerText }]}>Hủy vé</Text>
+                      </TouchableOpacity>
+                    )}
+
                     {cheDoKetNoi === 'Offline' && (
                       <View style={styles.secureAlert}>
                         <Icon name="warning-outline" color={Colors.warningText} size={17} />
@@ -731,6 +752,7 @@ export default function App() {
                         }}
                       >
                         <Text style={styles.ticketRowTitleText}>{v.tenLoaiVe} - {v.tenTuyen}</Text>
+                        {v.tenTramLen && <Text style={styles.ticketRowSubText}>Chặng: {v.tenTramLen} → {v.tenTramXuong}</Text>}
                         <Text style={styles.ticketRowSubText}>Hạn dùng: {new Date(v.hetHanLuc).toLocaleDateString('vi-VN')}</Text>
                       </TouchableOpacity>
                     ))}
@@ -748,15 +770,29 @@ export default function App() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.fareTitle}>{g.tenLoaiVe} - {g.tenNhomDoiTuong}</Text>
                     <Text style={styles.ticketRowSubText}>Tuyến: {g.maTuyen ? `${g.maTuyen} · ` : ''}{g.tenTuyen}</Text>
-                    <Text style={styles.ticketRowSubText}>Giá gốc {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
-                    {g.soTienMienGiam > 0 && <Text style={styles.ticketRowSubText}>Miễn giảm {g.soTienMienGiam.toLocaleString('vi-VN')} đ</Text>}
-                    <Text style={styles.farePrice}>Thực thu {g.giaThucThu.toLocaleString('vi-VN')} đ</Text>
+                    {g.coGiaChang ? (
+                      <Text style={styles.farePrice}>Giá theo chặng: {(g.giaChangThapNhat ?? 0).toLocaleString('vi-VN')} – {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
+                    ) : (
+                      <>
+                        <Text style={styles.ticketRowSubText}>Giá gốc {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
+                        {g.soTienMienGiam > 0 && <Text style={styles.ticketRowSubText}>Miễn giảm {g.soTienMienGiam.toLocaleString('vi-VN')} đ</Text>}
+                        <Text style={styles.farePrice}>Thực thu {g.giaThucThu.toLocaleString('vi-VN')} đ</Text>
+                      </>
+                    )}
                   </View>
                   <TouchableOpacity
                     style={styles.buyBtn}
-                    onPress={() => xuLyBatDauMuaVe(g.id, g.tenLoaiVe, g.tenTuyen)}
+                    onPress={() => {
+                      if (g.tuyenXeId != null) {
+                        setBieuGiaMuaVe({
+                          giaVeId: g.id, tuyenXeId: g.tuyenXeId, tenLoaiVe: g.tenLoaiVe,
+                          tenTuyen: g.tenTuyen, maTuyen: g.maTuyen, coGiaChang: g.coGiaChang,
+                          giaGoc: g.giaGoc, giaThucThu: g.giaThucThu,
+                        });
+                      }
+                    }}
                   >
-                    <Text style={styles.buyBtnText}>Mua vé</Text>
+                    <Text style={styles.buyBtnText}>Chọn tuyến</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -777,7 +813,7 @@ export default function App() {
               </TouchableOpacity>
             </View>
             <Text style={styles.quickBuyBusNumber}>Xe: {xeDaNhanDien.bienSoXe}</Text>
-            <Text style={styles.quickBuyTripName}>Tuyến: {xeDaNhanDien.tenTuyen}</Text>
+            <Text style={styles.quickBuyTripName}>Tuyến: {xeDaNhanDien.maTuyen} · {xeDaNhanDien.tenTuyen}</Text>
 
             <Text style={[styles.ticketRowSubText, { marginTop: 12, marginBottom: 8, fontWeight: 'bold' }]}>
               Chọn biểu giá để mua ngay vé cho chuyến này:
@@ -788,13 +824,19 @@ export default function App() {
                 <View key={gv.giaVeId} style={styles.fareRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.fareTitle}>{gv.tenLoaiVe} - {gv.tenNhomDoiTuong}</Text>
-                    <Text style={styles.farePrice}>{gv.giaThucThu.toLocaleString('vi-VN')} đ</Text>
+                    <Text style={styles.farePrice}>
+                      {gv.coGiaChang
+                        ? `Theo chặng: ${(gv.giaChangThapNhat ?? 0).toLocaleString('vi-VN')} – ${gv.giaGoc.toLocaleString('vi-VN')} đ`
+                        : `${gv.giaThucThu.toLocaleString('vi-VN')} đ`}
+                    </Text>
                   </View>
                   <TouchableOpacity
                     style={styles.buyBtn}
-                    onPress={() => xuLyBatDauMuaVe(gv.giaVeId, gv.tenLoaiVe, xeDaNhanDien.tenTuyen)}
+                    onPress={() => setBieuGiaMuaVe({
+                      ...gv, tuyenXeId: xeDaNhanDien.tuyenXeId, tenTuyen: xeDaNhanDien.tenTuyen, chieu: xeDaNhanDien.chieu,
+                    })}
                   >
-                    <Text style={styles.buyBtnText}>Mua vé này</Text>
+                    <Text style={styles.buyBtnText}>Chọn tuyến</Text>
                   </TouchableOpacity>
                 </View>
               ))
@@ -832,6 +874,33 @@ export default function App() {
       </Modal>
 
       {/* Modal Thanh toán mô phỏng 3 trạng thái */}
+      {veCanHuy && <HuyVeModal key={veCanHuy.maVe} ve={veCanHuy}
+        onClose={() => setVeCanHuy(null)}
+        onSuccess={() => {
+          const maVeDaHuy = veCanHuy.maVe;
+          const conLai = danhSachVe.filter((v) => v.maVe !== maVeDaHuy);
+          setDanhSachVe(conLai);
+          setVeChon(conLai[0] ?? null);
+          setQrHienTai('');
+          setVeCanHuy(null);
+          showToast('Đã hủy vé – Chờ hoàn tiền', 'success');
+          if (nguoiDungHienTai) {
+            const userId = nguoiDungHienTai.id;
+            void docViOffline(userId).catch(() => conLai)
+              .then((cached) => luuViOffline(userId, cached.filter((v) => v.maVe !== maVeDaHuy)))
+              .catch(() => {});
+          }
+        }} />}
+      {xemHoanTien && <YeuCauHoanTienModal onClose={() => setXemHoanTien(false)} />}
+      <ChiTietMuaVeModal
+        bieuGia={bieuGiaMuaVe}
+        onClose={() => setBieuGiaMuaVe(null)}
+        onXacNhan={(chang) => {
+          const bg = bieuGiaMuaVe;
+          setBieuGiaMuaVe(null);
+          if (bg) void xuLyBatDauMuaVe(bg.giaVeId, bg.tenLoaiVe, bg.tenTuyen, chang);
+        }}
+      />
       <ThanhToanMoPhongModal
         visible={modalThanhToanVisible}
         donHang={donHangCanThanhToan}
