@@ -238,6 +238,26 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     }
   }
 
+  async function refreshPackage() {
+    if (!db || !pack) return;
+    if (isOffline) {
+      setMessage('Thiết bị đang ngoại tuyến, không thể cập nhật gói kiểm tra.');
+      return;
+    }
+    try {
+      setBusy(true);
+      const res = await apiClient.get('/api/SoatVe/goi-kiem-tra', { params: { phienId: pack.phienId } });
+      if (res.data.statusCode !== 200) throw new Error(res.data.message);
+      await luuGoi(db, res.data.data);
+      setPack(res.data.data);
+      setMessage(`Đã cập nhật gói mới (${res.data.data.ves.length} vé).`);
+    } catch (e: any) {
+      setMessage(e.message || 'Không cập nhật được gói kiểm tra.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onScan(data: string) {
     if (!db || lock.current) return;
     lock.current = true;
@@ -596,6 +616,16 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
             >
               <Icon name="camera-outline" color={Colors.white} size={22} />
               <Text style={styles.btnPrimaryText}>Mở camera quét vé</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              style={[styles.btnSecondary, (!db || !pack || busy || scanning || isOffline) && styles.disabled]}
+              disabled={!db || !pack || busy || scanning || isOffline}
+              onPress={refreshPackage}
+            >
+              <Icon name="refresh-outline" size={18} />
+              <Text style={styles.btnSecondaryText}>Cập nhật gói kiểm tra</Text>
             </TouchableOpacity>
 
             <TouchableOpacity

@@ -15,6 +15,10 @@ public partial class NguoiDung
 
     public string? cccd { get; set; }
 
+    public byte[]? cccdMaHoa { get; set; }
+
+    public byte[]? cccdBam { get; set; }
+
     public string? diaChi { get; set; }
 
     public int? maTinhThanh { get; set; }

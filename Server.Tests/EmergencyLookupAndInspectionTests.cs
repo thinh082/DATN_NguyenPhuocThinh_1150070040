@@ -41,10 +41,12 @@ public class EmergencyLookupAndInspectionTests
                     .ThenInclude(cx => cx.loTrinh)
                 .FirstOrDefaultAsync(x => x.ketThucLuc == null);
 
-            var passenger = await db.NguoiDungs.FirstAsync(x => x.vaiTro == "HanhKhach" && !string.IsNullOrEmpty(x.cccd));
+            var matMa = new MatMaService(config);
+            var passenger = await db.NguoiDungs.FirstAsync(x => x.vaiTro == "HanhKhach" && (x.cccdMaHoa != null || !string.IsNullOrEmpty(x.cccd)));
             Assert.NotNull(session);
 
-            var service = new SoatVeService(db, new MatMaService(config));
+            var service = new SoatVeService(db, matMa);
+            var passengerCccd = passenger.cccdMaHoa != null ? matMa.GiaiMaChuoiAes(passenger.cccdMaHoa) : passenger.cccd;
 
             var luotDiCountBefore = await db.LuotDis.CountAsync();
             var nhatKyCountBefore = await db.NhatKyQuetVes.CountAsync();
@@ -53,7 +55,7 @@ public class EmergencyLookupAndInspectionTests
             {
                 phienSoatVeId = session.id,
                 thietBiSoatVeId = session.thietBiSoatVeId,
-                cccd = passenger.cccd
+                cccd = passengerCccd
             }));
 
             Assert.True(result.GetProperty("timThay").GetBoolean());

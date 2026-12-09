@@ -13,6 +13,9 @@ public interface IMatMaService
     bool XacThucMaTotp(byte[] biMat, string maTotp, DateTime thoiDiem, int chuKyGiay = 30, int soChuSo = 8, int dungSai = 1);
     byte[] MaHoaAes(byte[] duLieuGoc, byte[]? khoa = null);
     byte[] GiaiMaAes(byte[] duLieuMaHoa, byte[]? khoa = null);
+    byte[]? MaHoaChuoiAes(string? chuoi, byte[]? khoa = null);
+    string? GiaiMaChuoiAes(byte[]? duLieuMaHoa, byte[]? khoa = null);
+    byte[] BamTraCuu(string giaTri, string nguCanh = "smartbus:lookup:cccd:v1", byte[]? khoa = null);
     long TinhBuocThoiGian(DateTime thoiDiem, int chuKyGiay = 30);
     int TinhSoGiayConLai(DateTime thoiDiem, int chuKyGiay = 30);
 }
@@ -165,5 +168,24 @@ public class MatMaService : IMatMaService
         using var aes = new AesGcm(LayKhoa(khoa), 16);
         aes.Decrypt(duLieuMaHoa.AsSpan(0, 12), duLieuMaHoa.AsSpan(28), duLieuMaHoa.AsSpan(12, 16), plaintext);
         return plaintext;
+    }
+
+    public byte[]? MaHoaChuoiAes(string? chuoi, byte[]? khoa = null)
+    {
+        if (string.IsNullOrWhiteSpace(chuoi)) return null;
+        return MaHoaAes(Encoding.UTF8.GetBytes(chuoi.Trim()), khoa);
+    }
+
+    public string? GiaiMaChuoiAes(byte[]? duLieuMaHoa, byte[]? khoa = null)
+    {
+        if (duLieuMaHoa == null || duLieuMaHoa.Length == 0) return null;
+        return Encoding.UTF8.GetString(GiaiMaAes(duLieuMaHoa, khoa));
+    }
+
+    public byte[] BamTraCuu(string giaTri, string nguCanh = "smartbus:lookup:cccd:v1", byte[]? khoa = null)
+    {
+        var chuanHoa = giaTri.Trim();
+        using var hmac = new HMACSHA256(LayKhoa(khoa));
+        return hmac.ComputeHash(Encoding.UTF8.GetBytes($"{nguCanh}:{chuanHoa}"));
     }
 }

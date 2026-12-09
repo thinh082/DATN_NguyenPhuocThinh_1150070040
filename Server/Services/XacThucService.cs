@@ -35,21 +35,43 @@ public class XacThucService : IXacThucService
     private readonly SmartBusDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly CloudinaryMinhChung? _cloudinary;
+    private readonly IMatMaService _matMaService;
     private readonly PasswordHasher<NguoiDung> _hasher = new();
 
-    public XacThucService(SmartBusDbContext context, IConfiguration configuration, CloudinaryMinhChung? cloudinary = null)
+    public XacThucService(SmartBusDbContext context, IConfiguration configuration, CloudinaryMinhChung? cloudinary = null, IMatMaService? matMaService = null)
     {
         _context = context;
         _configuration = configuration;
         _cloudinary = cloudinary;
+        _matMaService = matMaService ?? new MatMaService(configuration);
+    }
+
+    private string? GiaiMaCccd(byte[]? cccdMaHoa, string? cccdCu) =>
+        cccdMaHoa != null ? _matMaService.GiaiMaChuoiAes(cccdMaHoa) : cccdCu;
+
+    private void GanCccd(NguoiDung user, string? cccd)
+    {
+        user.cccd = null;
+        if (string.IsNullOrWhiteSpace(cccd))
+        {
+            user.cccdMaHoa = null;
+            user.cccdBam = null;
+        }
+        else
+        {
+            var trimmed = cccd.Trim();
+            user.cccdMaHoa = _matMaService.MaHoaChuoiAes(trimmed);
+            user.cccdBam = _matMaService.BamTraCuu(trimmed);
+        }
     }
 
     public async Task<dynamic> dangNhap(DangNhapDto thongTin)
     {
         var taiKhoan = thongTin.taiKhoan.Trim();
+        var taiKhoanBam = _matMaService.BamTraCuu(taiKhoan);
 
         var nguoiDung = await _context.NguoiDungs
-            .FirstOrDefaultAsync(x => x.email == taiKhoan || x.soDienThoai == taiKhoan || x.cccd == taiKhoan);
+            .FirstOrDefaultAsync(x => x.email == taiKhoan || x.soDienThoai == taiKhoan || x.cccdBam == taiKhoanBam || x.cccd == taiKhoan);
 
         if (nguoiDung == null)
         {
@@ -88,7 +110,7 @@ public class XacThucService : IXacThucService
                 nguoiDung.hoTen,
                 nguoiDung.email,
                 nguoiDung.soDienThoai,
-                nguoiDung.cccd,
+                cccd = GiaiMaCccd(nguoiDung.cccdMaHoa, nguoiDung.cccd),
                 nguoiDung.vaiTro
             }
         };
@@ -115,7 +137,8 @@ public class XacThucService : IXacThucService
             throw new Exception("Số điện thoại đã được sử dụng trên hệ thống");
         }
 
-        if (cccd != null && await _context.NguoiDungs.AnyAsync(x => x.cccd == cccd))
+        var cccdBam = cccd != null ? _matMaService.BamTraCuu(cccd) : null;
+        if (cccd != null && await _context.NguoiDungs.AnyAsync(x => x.cccdBam == cccdBam || x.cccd == cccd))
         {
             throw new Exception("Số CCCD đã được sử dụng trên hệ thống");
         }
@@ -125,13 +148,13 @@ public class XacThucService : IXacThucService
             hoTen = thongTin.hoTen.Trim(),
             email = email,
             soDienThoai = sdt,
-            cccd = cccd,
             matKhauBam = "",
             vaiTro = "HanhKhach",
             trangThai = true,
             ngayTao = DateTime.UtcNow,
             ngayCapNhat = DateTime.UtcNow
         };
+        GanCccd(nguoiDung, cccd);
 
         if (string.IsNullOrWhiteSpace(thongTin.hoTen) || thongTin.hoTen.Trim().Length > 150 || thongTin.matKhau.Length < 8)
             throw new ArgumentException("Cần họ tên hợp lệ và mật khẩu từ 8 ký tự.");
@@ -154,7 +177,7 @@ public class XacThucService : IXacThucService
 
     public async Task<dynamic> layThongTinCaNhan(int nguoiDungId)
     {
-        var nguoiDung = await _context.NguoiDungs
+        var nguoiDungRaw = await _context.NguoiDungs
             .AsNoTracking()
             .Where(x => x.id == nguoiDungId)
             .Select(x => new
@@ -164,6 +187,7 @@ public class XacThucService : IXacThucService
                 x.email,
                 x.soDienThoai,
                 x.cccd,
+                x.cccdMaHoa,
                 x.diaChi,
                 x.maTinhThanh,
                 tenTinhThanh = x.tinhThanh != null ? x.tinhThanh.ten : null,
@@ -177,7 +201,26 @@ public class XacThucService : IXacThucService
             })
             .FirstOrDefaultAsync();
 
-        if (nguoiDung == null) return null!;
+        if (nguoiDungRaw == null) return null!;
+
+        var nguoiDung = new
+        {
+            nguoiDungRaw.id,
+            nguoiDungRaw.hoTen,
+            nguoiDungRaw.email,
+            nguoiDungRaw.soDienThoai,
+            cccd = GiaiMaCccd(nguoiDungRaw.cccdMaHoa, nguoiDungRaw.cccd),
+            nguoiDungRaw.diaChi,
+            nguoiDungRaw.maTinhThanh,
+            nguoiDungRaw.tenTinhThanh,
+            nguoiDungRaw.maPhuongXa,
+            nguoiDungRaw.tenPhuongXa,
+            nguoiDungRaw.phuongThucXacThuc,
+            nguoiDungRaw.ngayXacThuc,
+            nguoiDungRaw.vaiTro,
+            nguoiDungRaw.trangThai,
+            nguoiDungRaw.ngayTao
+        };
 
         var homNay = DateOnly.FromDateTime(DateTime.UtcNow);
         var hoSoUuTien = await _context.HoSoUuTiens
@@ -414,7 +457,7 @@ public class XacThucService : IXacThucService
         string? minhChung = null;
         if (phuongThuc == "CCCD")
         {
-            if (string.IsNullOrEmpty(user.cccd)) throw new ArgumentException("Vui lòng cập nhật số CCCD trong thông tin hành chính trước khi xác thực.");
+            if (string.IsNullOrEmpty(GiaiMaCccd(user.cccdMaHoa, user.cccd))) throw new ArgumentException("Vui lòng cập nhật số CCCD trong thông tin hành chính trước khi xác thực.");
             minhChung = await ChuanHoaMinhChung(dto.duongDanMinhChung, userId, false);
         }
 
@@ -449,17 +492,20 @@ public class XacThucService : IXacThucService
         var cccd = string.IsNullOrWhiteSpace(dto.cccd) ? null : dto.cccd.Trim();
         if (name.Length == 0 || name.Length > 150) throw new ArgumentException("Họ tên không hợp lệ.");
         KiemTraThongTin(email, phone, cccd);
-        if (await _context.NguoiDungs.AnyAsync(x => x.id != userId && ((email != null && x.email == email) || (phone != null && x.soDienThoai == phone) || (cccd != null && x.cccd == cccd)))) throw new ArgumentException("Email, số điện thoại hoặc CCCD đã được sử dụng.");
+        var cccdBam = cccd != null ? _matMaService.BamTraCuu(cccd) : null;
+        if (await _context.NguoiDungs.AnyAsync(x => x.id != userId && ((email != null && x.email == email) || (phone != null && x.soDienThoai == phone) || (cccd != null && (x.cccdBam == cccdBam || x.cccd == cccd))))) throw new ArgumentException("Email, số điện thoại hoặc CCCD đã được sử dụng.");
         var diaChi = string.IsNullOrWhiteSpace(dto.diaChi) ? null : dto.diaChi.Trim();
         if (diaChi != null && diaChi.Length > 1000) throw new ArgumentException("Địa chỉ tối đa 1000 ký tự.");
         if (dto.maTinhThanh.HasValue && !await _context.TinhThanhs.AnyAsync(x => x.ma == dto.maTinhThanh)) throw new ArgumentException("Tỉnh/thành phố không hợp lệ.");
         if (dto.maPhuongXa.HasValue && !await _context.PhuongXas.AnyAsync(x => x.ma == dto.maPhuongXa && x.maTinhThanh == dto.maTinhThanh)) throw new ArgumentException("Phường/xã không thuộc tỉnh/thành phố đã chọn.");
-        if (user.phuongThucXacThuc == "CCCD" && user.cccd != cccd) { user.phuongThucXacThuc = null; user.ngayXacThuc = null; user.minhChungXacThuc = null; }
-        user.hoTen = name; user.email = email; user.soDienThoai = phone; user.cccd = cccd;
+        var cccdHienTai = GiaiMaCccd(user.cccdMaHoa, user.cccd);
+        if (user.phuongThucXacThuc == "CCCD" && cccdHienTai != cccd) { user.phuongThucXacThuc = null; user.ngayXacThuc = null; user.minhChungXacThuc = null; }
+        user.hoTen = name; user.email = email; user.soDienThoai = phone;
+        GanCccd(user, cccd);
         user.diaChi = diaChi; user.maTinhThanh = dto.maTinhThanh; user.maPhuongXa = dto.maTinhThanh.HasValue ? dto.maPhuongXa : null;
         user.ngayCapNhat = DateTime.UtcNow;
         await _context.SaveChangesAsync();
-        return new { user.id, user.hoTen, user.email, user.soDienThoai, user.cccd, user.diaChi, user.maTinhThanh, user.maPhuongXa, user.phuongThucXacThuc, user.ngayXacThuc, user.vaiTro };
+        return new { user.id, user.hoTen, user.email, user.soDienThoai, cccd, user.diaChi, user.maTinhThanh, user.maPhuongXa, user.phuongThucXacThuc, user.ngayXacThuc, user.vaiTro };
     }
 
     public async Task<dynamic> layHoSoCuaToi(int userId) => await _context.HoSoUuTiens.AsNoTracking().Where(x => x.nguoiDungId == userId)
@@ -484,7 +530,7 @@ public class XacThucService : IXacThucService
 
     public async Task<dynamic> layDanhSachHoSoChoDuyet()
     {
-        var danhSach = await _context.HoSoUuTiens
+        var rawList = await _context.HoSoUuTiens
             .AsNoTracking()
             .Where(x => x.trangThai == "ChoDuyet")
             .Include(x => x.nguoiDung)
@@ -497,6 +543,7 @@ public class XacThucService : IXacThucService
                 soDienThoai = x.nguoiDung.soDienThoai,
                 email = x.nguoiDung.email,
                 cccd = x.nguoiDung.cccd,
+                cccdMaHoa = x.nguoiDung.cccdMaHoa,
                 tenNhom = x.nhomDoiTuong.tenNhom,
                 x.duongDanMinhChung,
                 x.hieuLucTu,
@@ -504,6 +551,21 @@ public class XacThucService : IXacThucService
                 x.ngayTao
             })
             .ToListAsync();
+
+        var danhSach = rawList.Select(x => new
+        {
+            x.id,
+            x.nguoiDungId,
+            x.hoTenNguoiDung,
+            soDienThoai = SoatVeService.CheSo(x.soDienThoai, 3, 2),
+            x.email,
+            cccd = SoatVeService.CheSo(GiaiMaCccd(x.cccdMaHoa, x.cccd), 3, 4),
+            x.tenNhom,
+            x.duongDanMinhChung,
+            x.hieuLucTu,
+            x.hieuLucDen,
+            x.ngayTao
+        }).ToList();
 
         return danhSach;
     }

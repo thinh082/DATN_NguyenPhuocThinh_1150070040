@@ -97,6 +97,8 @@ using (var scope = app.Services.CreateScope())
     {
         var context = scope.ServiceProvider.GetRequiredService<SmartBusDbContext>();
         await DuLieuKhoiTao.KhoiTaoDuLieuMau(context);
+        var matMa = scope.ServiceProvider.GetRequiredService<IMatMaService>();
+        await DuLieuKhoiTao.MaHoaCccdTonDongAsync(context, matMa);
     }
     catch (Exception ex)
     {

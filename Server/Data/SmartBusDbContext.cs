@@ -454,6 +454,10 @@ public partial class SmartBusDbContext : DbContext
                 .IsUnique()
                 .HasFilter("([cccd] IS NOT NULL)");
 
+            entity.HasIndex(e => e.cccdBam, "UX_NguoiDung_cccdBam")
+                .IsUnique()
+                .HasFilter("([cccdBam] IS NOT NULL)");
+
             entity.HasIndex(e => e.email, "UX_NguoiDung_email")
                 .IsUnique()
                 .HasFilter("([email] IS NOT NULL)");
@@ -465,6 +469,11 @@ public partial class SmartBusDbContext : DbContext
             entity.Property(e => e.cccd)
                 .HasMaxLength(12)
                 .IsUnicode(false);
+            entity.Property(e => e.cccdMaHoa)
+                .HasMaxLength(256);
+            entity.Property(e => e.cccdBam)
+                .HasMaxLength(32)
+                .IsFixedLength();
             entity.Property(e => e.diaChi).HasMaxLength(1000);
             entity.Property(e => e.phuongThucXacThuc)
                 .HasMaxLength(20)

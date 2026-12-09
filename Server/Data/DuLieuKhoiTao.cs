@@ -349,6 +349,23 @@ public static class DuLieuKhoiTao
         }
     }
 
+    public static async Task MaHoaCccdTonDongAsync(SmartBusDbContext context, Server.Services.IMatMaService matMa)
+    {
+        var tonDong = await context.NguoiDungs
+            .Where(x => x.cccd != null && x.cccd != "")
+            .ToListAsync();
+        if (tonDong.Count == 0) return;
+
+        foreach (var user in tonDong)
+        {
+            var raw = user.cccd!.Trim();
+            user.cccdMaHoa = matMa.MaHoaChuoiAes(raw);
+            user.cccdBam = matMa.BamTraCuu(raw);
+            user.cccd = null;
+        }
+        await context.SaveChangesAsync();
+    }
+
     private static string BamMatKhau(string matKhau)
     {
         using var sha256 = SHA256.Create();

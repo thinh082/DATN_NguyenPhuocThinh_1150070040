@@ -29,9 +29,13 @@ public sealed class OfflineSyncService(SmartBusDbContext db, OfflineQrValidation
         await db.Database.ExecuteSqlRawAsync("DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = 'SmartBus:OfflineSync', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @result < 0 THROW 51000, 'Cannot acquire offline synchronization lock', 1;");
         var package = await db.GoiSoatVes.SingleOrDefaultAsync(x => x.id == item.goiId);
         if (package == null) throw new ArgumentException("Không tìm thấy gói soát vé.");
-        var session = await db.PhienSoatVes.Include(x => x.chuyenXe).ThenInclude(x => x.loTrinh)
+        var session = await db.PhienSoatVes
+            .Include(x => x.thietBiSoatVe)
+            .Include(x => x.chuyenXe).ThenInclude(x => x.loTrinh)
             .SingleOrDefaultAsync(x => x.id == package.phienSoatVeId && x.nhanVienId == userId);
         if (session == null) throw new UnauthorizedAccessException("Phiên soát vé không thuộc tài khoản này.");
+        if (!session.thietBiSoatVe.trangThai)
+            throw new UnauthorizedAccessException("Thiết bị soát vé đã bị khóa, từ chối đồng bộ.");
         var previous = await db.XuLySuKienOfflines.SingleOrDefaultAsync(x => x.id == item.maSuKien);
         if (previous != null)
         {
@@ -40,6 +44,8 @@ public sealed class OfflineSyncService(SmartBusDbContext db, OfflineQrValidation
             await tx.CommitAsync();
             return new(item.maSuKien, previous.ketQua, previous.maLyDo);
         }
+        if (session.ketThucLuc.HasValue && scanTime > session.ketThucLuc.Value)
+            throw new ArgumentException("Thời điểm quét xảy ra sau khi phiên soát vé đã kết thúc.");
         if (scanTime < package.taoLuc - LechGioChoPhep || scanTime >= package.hetHanLuc || scanTime > DateTime.UtcNow + LechGioChoPhep)
             throw new ArgumentException("Thời điểm quét nằm ngoài hạn gói hoặc ở tương lai.");
         var ids = JsonSerializer.Deserialize<HashSet<Guid>>(package.danhSachVeHopLe) ?? new();

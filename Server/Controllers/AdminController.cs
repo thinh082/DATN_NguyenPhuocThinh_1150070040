@@ -534,13 +534,25 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         if (existing == null)
             return NotFound(KetQuaPhanHoi.ThatBai("Không tìm thấy thiết bị soát vé.", 404));
 
-        if (!dto.trangThai && await db.PhienSoatVes.AnyAsync(x => x.thietBiSoatVeId == dto.id && x.ketThucLuc == null))
-            return BadRequest(KetQuaPhanHoi.ThatBai("Thiết bị đang có phiên soát vé mở, hãy kết thúc phiên trước khi tạm khóa.", 400));
+        var soPhienDaDong = 0;
+        if (!dto.trangThai)
+        {
+            var openSessions = await db.PhienSoatVes
+                .Where(x => x.thietBiSoatVeId == dto.id && x.ketThucLuc == null)
+                .ToListAsync();
+            var now = DateTime.UtcNow;
+            foreach (var phien in openSessions)
+                phien.ketThucLuc = now;
+            soPhienDaDong = openSessions.Count;
+        }
 
         existing.tenThietBi = ten;
         existing.trangThai = dto.trangThai;
         await db.SaveChangesAsync();
-        return Ok(KetQuaPhanHoi.ThanhCong(new { existing.id, existing.maThietBi, existing.tenThietBi, existing.trangThai }, "Cập nhật thiết bị soát vé thành công"));
+        var msg = soPhienDaDong > 0
+            ? $"Đã khóa thiết bị và tự động đóng {soPhienDaDong} phiên soát vé đang mở."
+            : "Cập nhật thiết bị soát vé thành công";
+        return Ok(KetQuaPhanHoi.ThanhCong(new { existing.id, existing.maThietBi, existing.tenThietBi, existing.trangThai, soPhienDaDong }, msg));
     }
 
     // ==========================================

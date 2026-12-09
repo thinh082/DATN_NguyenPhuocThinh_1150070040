@@ -293,7 +293,8 @@ public class SoatVeService : ISoatVeService
         if (!string.IsNullOrWhiteSpace(thongTin.cccd))
         {
             var cccdTrim = thongTin.cccd.Trim();
-            nguoiDung = await query.FirstOrDefaultAsync(x => x.cccd == cccdTrim);
+            var cccdBam = _matMaService.BamTraCuu(cccdTrim);
+            nguoiDung = await query.FirstOrDefaultAsync(x => x.cccdBam == cccdBam || x.cccd == cccdTrim);
         }
         else if (!string.IsNullOrWhiteSpace(thongTin.soDienThoai))
         {
@@ -375,6 +376,10 @@ public class SoatVeService : ISoatVeService
             };
         }).ToList();
 
+        var cccdRaw = nguoiDung.cccdMaHoa != null
+            ? _matMaService.GiaiMaChuoiAes(nguoiDung.cccdMaHoa)
+            : nguoiDung.cccd;
+
         return new
         {
             timThay = true,
@@ -382,7 +387,7 @@ public class SoatVeService : ISoatVeService
             thongTinKhach = new
             {
                 nguoiDung.hoTen,
-                cccd = CheSo(nguoiDung.cccd, 3, 4),
+                cccd = CheSo(cccdRaw, 3, 4),
                 soDienThoai = CheSo(nguoiDung.soDienThoai, 3, 2)
             },
             danhSachVe,
