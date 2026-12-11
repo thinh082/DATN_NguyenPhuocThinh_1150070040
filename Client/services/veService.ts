@@ -132,6 +132,14 @@ export const thanhToanGiaLap = async (thongTin: ThanhToanGiaLapRequest): Promise
   return response.data;
 };
 
+export async function taoUrlVnPay(donHangId: number): Promise<PhanHoiApi<{ url: string; maYeuCau: string; hetHanLuc: string }>> {
+  return (await apiClient.post<PhanHoiApi<{ url: string; maYeuCau: string; hetHanLuc: string }>>('/api/ThanhToan/vnpay/tao-url', { donHangId })).data;
+}
+
+export async function layTrangThaiThanhToan(donHangId: number): Promise<PhanHoiApi<{ donHangId: number; trangThaiDonHang: string; trangThaiThanhToan: string | null }>> {
+  return (await apiClient.get<PhanHoiApi<{ donHangId: number; trangThaiDonHang: string; trangThaiThanhToan: string | null }>>(`/api/ThanhToan/trang-thai?donHangId=${donHangId}`)).data;
+}
+
 export const thanhToanDonHang = async (thongTin: {
   donHangId: number;
   congThanhToan?: string;

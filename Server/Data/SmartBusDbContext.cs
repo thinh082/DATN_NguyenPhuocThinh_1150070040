@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Server.Entities;
@@ -45,6 +45,7 @@ public partial class SmartBusDbContext : DbContext
     public virtual DbSet<NhatKyQuetVe> NhatKyQuetVes { get; set; }
 
     public virtual DbSet<YeuCauHuyVe> YeuCauHuyVes { get; set; }
+    public virtual DbSet<CauHinhCongThanhToan> CauHinhCongThanhToans { get; set; }
 
     public virtual DbSet<NhatKyThuHoiVe> NhatKyThuHoiVes { get; set; }
 
@@ -569,6 +570,22 @@ public partial class SmartBusDbContext : DbContext
                 .HasForeignKey(d => new { d.phienSoatVeId, d.thietBiSoatVeId })
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_NhatKyQuetVe_phien");
+        });
+
+        modelBuilder.Entity<CauHinhCongThanhToan>(entity =>
+        {
+            entity.ToTable("CauHinhCongThanhToan");
+            entity.HasIndex(e => e.maCong, "UQ_CauHinhCongThanhToan_maCong").IsUnique();
+            entity.Property(e => e.maCong).HasMaxLength(30).IsUnicode(false);
+            entity.Property(e => e.maWebsite).HasMaxLength(20).IsUnicode(false);
+            entity.Property(e => e.urlThanhToan).HasMaxLength(300);
+            entity.Property(e => e.urlTraVe).HasMaxLength(300);
+            entity.Property(e => e.urlIpn).HasMaxLength(300);
+            entity.Property(e => e.biMatMaHoa).HasMaxLength(512);
+            entity.Property(e => e.phienBanApi).HasMaxLength(10).IsUnicode(false).HasDefaultValue("2.1.0");
+            entity.Property(e => e.moiTruong).HasMaxLength(10).IsUnicode(false).HasDefaultValue("Sandbox");
+            entity.Property(e => e.trangThai).HasDefaultValue(true);
+            entity.Property(e => e.ngayCapNhat).HasPrecision(3).HasDefaultValueSql("(sysutcdatetime())");
         });
 
         modelBuilder.Entity<YeuCauHuyVe>(entity =>

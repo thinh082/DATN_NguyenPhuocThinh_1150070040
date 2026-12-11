@@ -6,6 +6,7 @@ import {
   Modal,
   Platform,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -23,7 +24,7 @@ import { useKetNoiMayChu } from './services/ketNoi';
 import { headerInset, Icon } from './components/MobileUi';
 import { showToast, ToastViewport } from './components/Toast';
 import { apiClient } from './services/api';
-import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi, boQuaSuKienLoi } from './services/khoSoatVe';
+import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi, boQuaSuKienLoi, layThongKeThoiGian, xuatSoDoThoiGianCsv } from './services/khoSoatVe';
 import type { GoiKiemTra } from './services/soatVeOffline.mjs';
 
 type Device = { id: number; tenThietBi: string };
@@ -148,6 +149,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   const [message, setMessage] = useState('Tải dữ liệu khi có mạng trước khi quét.');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [thoiGian, setThoiGian] = useState<Awaited<ReturnType<typeof layThongKeThoiGian>> | null>(null);
   const [syncStats, setSyncStats] = useState<{ choXuLy: number; biLoi: number; daDongBo: number; danhSachLoi?: { event_id: string; server_reason: string | null; scanned_at: string }[] } | null>(null);
   const screenScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const lock = useRef(false);
@@ -175,11 +177,13 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         opened = await moKho(userId);
         const saved = await docGoi(opened);
         const stats = await layThongKeDongBo(opened).catch(() => null);
+        const soDo = await layThongKeThoiGian(opened).catch(() => null);
         if (live) {
           setDb(opened);
           setStorageError(null);
           setPack(saved);
           if (stats) setSyncStats(stats);
+          if (soDo) setThoiGian(soDo);
         } else {
           await opened.closeAsync();
         }
@@ -274,6 +278,8 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       }
       const stats = await layThongKeDongBo(db).catch(() => null);
       if (stats) setSyncStats(stats);
+      const soDo = await layThongKeThoiGian(db).catch(() => null);
+      if (soDo) setThoiGian(soDo);
       void tuDongBo();
     } catch (e: any) {
       setMessage(e.message || 'Không thể lưu kết quả quét.');
@@ -472,6 +478,37 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
           <Text style={[styles.statusText, accepted && { color: Colors.successText }, rejected && { color: Colors.dangerText }]}>{message}</Text>
         </View>
       </View>
+
+      {!!thoiGian && thoiGian.xacThuc.soMau > 0 && (
+        <View style={styles.syncStatsBox}>
+          <View style={styles.heading}>
+            <Icon name="speedometer-outline" />
+            <Text style={styles.cardTitle}>Thời gian xác thực ({thoiGian.xacThuc.soMau} lần quét)</Text>
+          </View>
+          <Text style={styles.syncStatsText}>
+            Kiểm tra QR: TB {thoiGian.xacThuc.trungBinh} ms · p95 {thoiGian.xacThuc.p95} ms · max {thoiGian.xacThuc.lonNhat} ms
+          </Text>
+          <Text style={styles.syncStatsText}>
+            Gồm ghi SQLCipher: TB {thoiGian.tong.trungBinh ?? '–'} ms · p95 {thoiGian.tong.p95 ?? '–'} ms · max {thoiGian.tong.lonNhat ?? '–'} ms
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            style={styles.btnSecondary}
+            disabled={!db}
+            onPress={async () => {
+              if (!db) return;
+              try {
+                await Share.share({ title: 'So do thoi gian soat ve', message: await xuatSoDoThoiGianCsv(db) });
+              } catch (e: any) {
+                showToast(e?.message || 'Không xuất được số đo.', 'error');
+              }
+            }}
+          >
+            <Icon name="share-outline" size={18} />
+            <Text style={styles.btnSecondaryText}>Xuất số đo (CSV)</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {syncStats && (
         <View style={styles.syncStatsBox}>

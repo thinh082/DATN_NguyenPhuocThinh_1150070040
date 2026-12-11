@@ -4,6 +4,16 @@ ROOT = r'E:/Project/DATN_NguyenPhuocThinh_1150070040/word/'
 SRC = ROOT + 'SmartBus - So do UML va ERD.drawio'
 EXE = r'C:/Program Files/draw.io/draw.io.exe'
 MAP = {
+    '11a_ERD_NguoiDung_DinhDanh': 'Hinh_ERD_1_NguoiDung_DinhDanh',
+    '11b_ERD_DonHang_ThanhToan_Ve': 'Hinh_ERD_2_DonHang_ThanhToan_Ve',
+    '11c_ERD_MangLuoi_GiaVung': 'Hinh_ERD_3_MangLuoi_GiaVung',
+    '11d_ERD_SoatVe_DongBo': 'Hinh_ERD_4_SoatVe_DongBo',
+    '10a_Class_NguoiDung_DinhDanh': 'Hinh_Class_1_NguoiDung_DinhDanh',
+    '10b_Class_DonHang_ThanhToan_Ve': 'Hinh_Class_2_DonHang_ThanhToan_Ve',
+    '10c_Class_MangLuoi_GiaVung': 'Hinh_Class_3_MangLuoi_GiaVung',
+    '10d_Class_SoatVe_DongBo': 'Hinh_Class_4_SoatVe_DongBo',
+    '36_Activity_ThanhToan_VNPAY': 'Hinh_Activity_ThanhToan_VNPAY',
+    '37_Seq_ThanhToan_VNPAY': 'Hinh_Seq_ThanhToan_VNPAY',
     '35_LuuDo_TinhGiaTheoVung': 'LuuDo_05_TinhGiaTheoVung',
     '34_Seq_HuyVe_HoanTien': 'Hinh_Seq_HuyVe_HoanTien',
     '33_Activity_HuyVe_HoanTien': 'Hinh_Activity_HuyVe_HoanTien',

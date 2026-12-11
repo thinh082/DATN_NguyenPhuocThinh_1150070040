@@ -32,3 +32,11 @@ secrets.json
 # Ban sao luu CSDL co du lieu ca nhan demo: chep tay sang may moi, khong dua len GitHub
 db_backup/
 ~$*
+
+__pycache__/
+~$*
+*.backup*.docx
+*.backup*.pdf
+*.backup*.drawio
+*.backup*.pptx
+* - Copy.*

@@ -78,6 +78,8 @@ builder.Services.AddScoped<OfflineSyncService>();
 builder.Services.AddScoped<IVeService, VeService>();
 builder.Services.AddScoped<ISoatVeService, SoatVeService>();
 builder.Services.AddScoped<IBaoCaoService, BaoCaoService>();
+builder.Services.AddScoped<ICauHinhVnPay, CauHinhVnPayTuCsdl>();
+builder.Services.AddScoped<VnPayService>();
 
 var app = builder.Build();
 
@@ -99,6 +101,7 @@ using (var scope = app.Services.CreateScope())
         await DuLieuKhoiTao.KhoiTaoDuLieuMau(context);
         var matMa = scope.ServiceProvider.GetRequiredService<IMatMaService>();
         await DuLieuKhoiTao.MaHoaCccdTonDongAsync(context, matMa);
+        await DuLieuKhoiTao.NapCauHinhVnPayAsync(context, app.Configuration, matMa);
     }
     catch (Exception ex)
     {

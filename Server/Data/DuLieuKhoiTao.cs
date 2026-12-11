@@ -349,6 +349,38 @@ public static class DuLieuKhoiTao
         }
     }
 
+    // Nap cau hinh VNPAY tu cau hinh bi mat (user-secrets: VnPay:TmnCode, VnPay:HashSecret, VnPay:PaymentUrl, VnPay:ReturnUrl, VnPay:IpnUrl).
+    // HashSecret chi luu dang ma hoa AES-256-GCM; khong co cau hinh thi giu nguyen ban ghi dang co.
+    public static async Task NapCauHinhVnPayAsync(SmartBusDbContext context, Microsoft.Extensions.Configuration.IConfiguration config, Server.Services.IMatMaService matMa)
+    {
+        var tmn = config["VnPay:TmnCode"]?.Trim();
+        var secret = config["VnPay:HashSecret"]?.Trim();
+        var url = config["VnPay:PaymentUrl"]?.Trim();
+        var traVe = config["VnPay:ReturnUrl"]?.Trim();
+        if (string.IsNullOrEmpty(tmn) || string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(url) || string.IsNullOrEmpty(traVe)) return;
+
+        var cauHinh = await context.CauHinhCongThanhToans.FirstOrDefaultAsync(x => x.maCong == "VNPAY");
+        if (cauHinh == null)
+        {
+            cauHinh = new CauHinhCongThanhToan { maCong = "VNPAY" };
+            context.CauHinhCongThanhToans.Add(cauHinh);
+        }
+        else if (cauHinh.maWebsite == tmn && cauHinh.urlThanhToan == url && cauHinh.urlTraVe == traVe
+                 && cauHinh.urlIpn == config["VnPay:IpnUrl"]?.Trim() && matMa.GiaiMaChuoiAes(cauHinh.biMatMaHoa) == secret)
+        {
+            return;
+        }
+        cauHinh.maWebsite = tmn;
+        cauHinh.urlThanhToan = url;
+        cauHinh.urlTraVe = traVe;
+        cauHinh.urlIpn = config["VnPay:IpnUrl"]?.Trim();
+        cauHinh.biMatMaHoa = matMa.MaHoaChuoiAes(secret)!;
+        cauHinh.moiTruong = url.Contains("sandbox", StringComparison.OrdinalIgnoreCase) ? "Sandbox" : "Production";
+        cauHinh.trangThai = true;
+        cauHinh.ngayCapNhat = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+    }
+
     public static async Task MaHoaCccdTonDongAsync(SmartBusDbContext context, Server.Services.IMatMaService matMa)
     {
         var tonDong = await context.NguoiDungs

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   ScrollView,
@@ -7,12 +7,13 @@ import {
     TouchableOpacity,
     StyleSheet,
     ActivityIndicator,
+    Linking,
 } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { Icon } from './components/MobileUi';
 import { showToast, ToastViewport } from './components/Toast';
 import { Colors } from './constants/colors';
-import { thanhToanGiaLap } from './services/veService';
+import { thanhToanGiaLap, taoUrlVnPay, layTrangThaiThanhToan } from './services/veService';
 
 export interface DonHangThanhToan {
     donHangId: number;
@@ -32,14 +33,60 @@ interface Props {
 export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuccess }: Props) {
     const [requestId, setRequestId] = useState<string>('');
     const [dangXuLy, setDangXuLy] = useState(false);
+    const [choVnPay, setChoVnPay] = useState(false);
+    const onSuccessRef = useRef(onSuccess);
+    onSuccessRef.current = onSuccess;
 
     useEffect(() => {
       if (visible && donHang) {
         setRequestId(Crypto.randomUUID());
       }
+      if (!visible) setChoVnPay(false);
     }, [visible, donHang]);
 
+    // Sau khi mo trang VNPAY, hoi trang thai don moi 3 giay; ve chi duoc phat hanh khi may chu nhan IPN hop le.
+    useEffect(() => {
+      if (!visible || !donHang || !choVnPay) return;
+      let dung = false;
+      const kiemTra = async () => {
+        try {
+          const res = await layTrangThaiThanhToan(donHang.donHangId);
+          if (dung || res.statusCode !== 200) return;
+          if (res.data.trangThaiDonHang === 'DaThanhToan') {
+            dung = true;
+            setChoVnPay(false);
+            showToast('Thanh toán VNPAY thành công! Vé đã được phát hành vào ví.', 'success');
+            onSuccessRef.current();
+          } else if (res.data.trangThaiThanhToan === 'ThatBai') {
+            setChoVnPay(false);
+            showToast('Giao dịch VNPAY không thành công. Bạn có thể thử lại.', 'error');
+          }
+        } catch {
+          /* thu lai o lan hoi sau */
+        }
+      };
+      const id = setInterval(kiemTra, 3000);
+      return () => { dung = true; clearInterval(id); };
+    }, [visible, donHang, choVnPay]);
+
     if (!donHang) return null;
+
+    const moVnPay = async () => {
+      try {
+        setDangXuLy(true);
+        const res = await taoUrlVnPay(donHang.donHangId);
+        if (res.statusCode !== 200) {
+          showToast(res.message || 'Không tạo được liên kết VNPAY', 'error');
+          return;
+        }
+        await Linking.openURL(res.data.url);
+        setChoVnPay(true);
+      } catch (e: any) {
+        showToast(e.message || 'Không mở được cổng VNPAY', 'error');
+      } finally {
+        setDangXuLy(false);
+      }
+    };
 
     const xuLyKetQua = async (ketQua: 'ThanhCong' | 'ThatBai' | 'Huy') => {
       try {
@@ -107,7 +154,21 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
 
             {dangXuLy && <ActivityIndicator color={Colors.primary} style={{ marginVertical: 8 }} />}
 
+            {choVnPay && (
+              <Text style={styles.label}>Đang chờ xác nhận từ VNPAY… Hoàn tất thanh toán trên trang VNPAY rồi quay lại ứng dụng.</Text>
+            )}
+
             <View style={styles.actions}>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={[styles.btn, styles.btnVnPay, dangXuLy && styles.disabled]}
+                disabled={dangXuLy}
+                onPress={moVnPay}
+              >
+                <Icon name="card-outline" color={Colors.white} size={18} />
+                <Text style={styles.btnText}>Thanh toán qua VNPAY</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity
                 accessibilityRole="button"
                 style={[styles.btn, styles.btnSuccess, dangXuLy && styles.disabled]}
@@ -115,7 +176,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
                 onPress={() => xuLyKetQua('ThanhCong')}
               >
                 <Icon name="checkmark-circle-outline" color={Colors.white} size={18} />
-                <Text style={styles.btnText}>Thanh toán</Text>
+                <Text style={styles.btnText}>Thanh toán mô phỏng</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -152,6 +213,7 @@ const styles = StyleSheet.create({
   actions: { gap: 8 },
   btn: { minHeight: 48, flexDirection: 'row', gap: 8, padding: 10, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   btnSuccess: { backgroundColor: Colors.primary },
+  btnVnPay: { backgroundColor: '#005BAA' },
   btnCancel: { borderWidth: 1, borderColor: Colors.border },
   btnText: { color: Colors.white, fontWeight: '700', fontSize: 14, textAlign: 'center', flexShrink: 1 },
   disabled: { opacity: 0.55 },

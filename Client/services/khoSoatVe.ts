@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import { GoiKiemTra, KetQuaOffline, LuotDaQuet, xacThucNgoaiTuyen } from './soatVeOffline.mjs';
 import apiClient from './api';
+import { tomTatThoiGian, TomTatThoiGian } from './thongKeThoiGian.mjs';
 
 export async function moKho(userId: number) {
   const db = await SQLite.openDatabaseAsync(`smartbus_scan_${userId}.db`);
@@ -25,6 +26,8 @@ export async function moKho(userId: number) {
   if (!columns.some(c => c.name === 'synced')) await db.execAsync('ALTER TABLE events ADD COLUMN synced INTEGER NOT NULL DEFAULT 0');
   if (!columns.some(c => c.name === 'server_status')) await db.execAsync('ALTER TABLE events ADD COLUMN server_status TEXT');
   if (!columns.some(c => c.name === 'server_reason')) await db.execAsync('ALTER TABLE events ADD COLUMN server_reason TEXT');
+  if (!columns.some(c => c.name === 'verify_ms')) await db.execAsync('ALTER TABLE events ADD COLUMN verify_ms REAL');
+  if (!columns.some(c => c.name === 'total_ms')) await db.execAsync('ALTER TABLE events ADD COLUMN total_ms REAL');
   return db;
 }
 
@@ -39,6 +42,8 @@ export async function docGoi(db: SQLite.SQLiteDatabase): Promise<GoiKiemTra | nu
 
 export async function quetVaLuu(db: SQLite.SQLiteDatabase, qr: string): Promise<KetQuaOffline> {
   let result: KetQuaOffline = { hopLe: false, maLyDo: 'LOI_LUU_TRU' };
+  const batDau = performance.now();
+  const eventId = Crypto.randomUUID();
   await db.execAsync('BEGIN IMMEDIATE');
   try {
     const row = await db.getFirstAsync<{ data: string }>('SELECT data FROM package WHERE id=1');
@@ -46,14 +51,18 @@ export async function quetVaLuu(db: SQLite.SQLiteDatabase, qr: string): Promise<
     const goi: GoiKiemTra = JSON.parse(row.data);
     if (!goi.packageId) throw new Error('Gói cũ chưa hỗ trợ đồng bộ. Hãy tải lại gói.');
     const prior = await db.getAllAsync<LuotDaQuet>('SELECT ticket_id AS maVe, time_step AS buocThoiGian, (session_id = ?) AS cungChuyen FROM events WHERE accepted=1', goi.phienId);
+    const truocXacThuc = performance.now();
     result = xacThucNgoaiTuyen(qr, goi, [...goi.daQuet, ...prior]);
-    await db.runAsync('INSERT INTO events (event_id,ticket_id,time_step,qr,reason,accepted,scanned_at,session_id,package_id) VALUES (?,?,?,?,?,?,?,?,?)',
-      Crypto.randomUUID(), result.maVe ?? null, result.buocThoiGian ?? null, qr.slice(0, 4096), result.maLyDo, result.hopLe ? 1 : 0, new Date().toISOString(), goi.phienId, goi.packageId);
+    const verifyMs = performance.now() - truocXacThuc;
+    await db.runAsync('INSERT INTO events (event_id,ticket_id,time_step,qr,reason,accepted,scanned_at,session_id,package_id,verify_ms) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      eventId, result.maVe ?? null, result.buocThoiGian ?? null, qr.slice(0, 4096), result.maLyDo, result.hopLe ? 1 : 0, new Date().toISOString(), goi.phienId, goi.packageId, verifyMs);
     await db.execAsync('COMMIT');
   } catch (error) {
     await db.execAsync('ROLLBACK');
     throw error;
   }
+  // Tong thoi gian tu luc nhan chuoi QR den khi ghi xong ket qua vao kho SQLCipher (khong gom am bao, giao dien).
+  await db.runAsync('UPDATE events SET total_ms=? WHERE event_id=?', performance.now() - batDau, eventId);
   return result;
 }
 
@@ -125,4 +134,16 @@ export async function datLaiSuKienLoi(db: SQLite.SQLiteDatabase): Promise<void> 
 
 export async function boQuaSuKienLoi(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.runAsync('UPDATE events SET synced=3 WHERE synced=2');
+}
+
+export async function layThongKeThoiGian(db: SQLite.SQLiteDatabase): Promise<{ xacThuc: TomTatThoiGian; tong: TomTatThoiGian }> {
+  const rows = await db.getAllAsync<{ verify_ms: number; total_ms: number | null }>('SELECT verify_ms, total_ms FROM events WHERE verify_ms IS NOT NULL');
+  return { xacThuc: tomTatThoiGian(rows.map(r => r.verify_ms)), tong: tomTatThoiGian(rows.filter(r => r.total_ms != null).map(r => r.total_ms!)) };
+}
+
+export async function xuatSoDoThoiGianCsv(db: SQLite.SQLiteDatabase): Promise<string> {
+  const rows = await db.getAllAsync<{ scanned_at: string; reason: string; accepted: number; verify_ms: number; total_ms: number | null }>(
+    'SELECT scanned_at, reason, accepted, verify_ms, total_ms FROM events WHERE verify_ms IS NOT NULL ORDER BY scanned_at');
+  return ['thoiDiemQuet,maLyDo,chapNhan,xacThucMs,tongMs',
+    ...rows.map(r => [r.scanned_at, r.reason, r.accepted, r.verify_ms.toFixed(2), r.total_ms == null ? '' : r.total_ms.toFixed(2)].join(','))].join('\n');
 }
