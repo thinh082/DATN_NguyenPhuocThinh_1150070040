@@ -1,4 +1,6 @@
-# Context nối tiếp – Sửa slide và hoàn tất nộp bài (11/12/2026)
+# Context nối tiếp – Sửa slide, quay video demo và hoàn tất nộp bài (11/12/2026)
+
+Máy mới dùng để: sửa slide + **quay video demo** (đã có MuMu emulator, ngrok). Làm theo **mục 6** để dựng đầy đủ môi trường trước khi quay.
 
 Hạn nộp: **23h00 ngày 12/12/2026**, gửi email dklien@hcmunre.edu.vn (Cc tuthanhtri@hcmunre.edu.vn).
 Hồ sơ gồm: link GitHub (README, GVHD truy cập được), CSDL/dataset, hướng dẫn cài đặt, báo cáo Word + PDF, báo cáo giải trình, video demo.
@@ -84,3 +86,132 @@ Chạy VNPAY cần ngrok trỏ về cổng 5056 và user-secrets `VnPay:*` (xem 
 - Repo cũ (repo này) không dùng để nộp. Trên `origin/main` có 2 commit cũ chứa dòng `Co-Authored-By` nên GitHub hiện thêm contributor; muốn xóa phải viết lại lịch sử + force push (chưa làm). Có thể chuyển repo cũ sang Private.
 - Repo mới đã sạch: 1 commit, tác giả `thinh082`, không có file cấu hình công cụ AI.
 - Không commit secret, `.env.local`, file `.bak`.
+
+## 6. Setup máy mới để quay video demo
+
+Dùng **repo này** (`DATN_NguyenPhuocThinh_1150070040`, nhánh `main`): có đủ code mới nhất (VNPAY, giá theo chặng, hủy vé, mã hóa CCCD) giống repo nộp bài. Repo nộp bài mới chưa có trên GitHub.
+
+### 6.1. Chép tay từ máy cũ (KHÔNG qua git; chép USB/Drive riêng, xong thì xóa bản trên Drive)
+
+| File | Máy cũ | Chép vào máy mới |
+| --- | --- | --- |
+| `secrets.json` (khóa ký vé, JWT, khóa AES, VNPAY HashSecret, Cloudinary) | `%APPDATA%\Microsoft\UserSecrets\1b22e6fb-5da0-406f-98d0-8b8b35e2e4e6\secrets.json` | Cùng đường dẫn (tạo thư mục nếu chưa có) |
+| Backup CSDL | `E:\Project\NguyenPhuocThinh_1150070040_NopBai_DATN\CSDL_va_DuLieu\SmartBusDb_20261211.bak` | Thư mục Backup của SQL Server máy mới |
+
+Phải dùng **cả hai cùng nhau**: dữ liệu trong `.bak` (vé, CCCD, cấu hình VNPAY) được mã hóa/ký bằng khóa trong `secrets.json`. **Không chạy `SetupKhoa`** khi dùng cách này.
+
+### 6.2. Công cụ cần có
+
+| Công cụ | Phiên bản (máy cũ) | Kiểm tra |
+| --- | --- | --- |
+| Git | bất kỳ | `git --version` |
+| .NET SDK | 8.x trở lên | `dotnet --version` |
+| Node.js | 22.15 | `node -v` |
+| SQL Server | 2019 (15.x) trở lên + `sqlcmd` | `sqlcmd -?` |
+| JDK | 17 (`JAVA_HOME` trỏ đúng) | `java -version` |
+| Android SDK | platform-tools, build-tools, NDK (cài qua Android Studio); đặt `ANDROID_HOME` | `adb version` |
+| MuMu emulator | đã có | |
+| ngrok | đã có | `ngrok version` |
+
+### 6.3. Lấy code và cài thư viện
+
+```powershell
+git clone https://github.com/thinh082/DATN_NguyenPhuocThinh_1150070040.git
+cd DATN_NguyenPhuocThinh_1150070040
+cd Admin; npm ci; cd ..
+cd Client; npm ci; cd ..
+dotnet build Server
+```
+
+### 6.4. Khôi phục CSDL
+
+```powershell
+# Xem thư mục DATA và Backup của SQL Server máy mới
+sqlcmd -S localhost -E -C -Q "SELECT SERVERPROPERTY('InstanceDefaultDataPath'), SERVERPROPERTY('InstanceDefaultBackupPath')"
+# Chép SmartBusDb_20261211.bak vào thư mục Backup ở trên, rồi:
+sqlcmd -S localhost -E -C -b -Q "RESTORE DATABASE SmartBusDb FROM DISK=N'<Backup>\SmartBusDb_20261211.bak' WITH REPLACE, MOVE N'SmartBusDb' TO N'<DATA>\SmartBusDb.mdf', MOVE N'SmartBusDb_log' TO N'<DATA>\SmartBusDb_log.ldf'"
+```
+
+Chuỗi kết nối trong `secrets.json` máy cũ là `Server=THINHPC;...;User Id=...` (SQL login của máy cũ) → **phải đổi** cho máy mới:
+
+```powershell
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=SmartBusDb;Trusted_Connection=True;TrustServerCertificate=True" --project Server
+```
+
+Instance khác thì đổi `localhost`, ví dụ `localhost\SQLEXPRESS`.
+
+Nếu không có `.bak` / `secrets.json`: dựng CSDL sạch bằng 13 script theo `SETUP_MAY_MOI.md` mục 3 Cách B và thêm `09`→`13` theo thứ tự số (tất cả chạy với `-I -f i:65001`), chạy `dotnet run --project SetupKhoa`, rồi tự đặt lại `VnPay:*` (mục 6.6). Khi đó tài khoản hành khách phải xác thực định danh lại trong app.
+
+### 6.5. Chạy Backend + Web Admin
+
+```powershell
+# Terminal 1 – Backend (giữ cổng 5056)
+dotnet run --project Server --launch-profile http -- --urls "http://0.0.0.0:5056"
+# Kiểm tra: http://localhost:5056/swagger
+
+# Terminal 2 – Web Admin: http://localhost:5173
+cd Admin; npm run dev
+```
+
+### 6.6. ngrok + VNPAY sandbox
+
+- IPN URL đang đăng ký với merchant VNPAY `QLWU8WAP`: `https://celtic-rebuff-trekker.ngrok-free.dev/api/ThanhToan/vnpay-ipn`. `secrets.json` máy cũ cũng dùng domain này cho `VnPay:ReturnUrl` / `VnPay:IpnUrl`.
+- Nếu máy mới đăng nhập **cùng tài khoản ngrok** có domain này:
+  ```powershell
+  ngrok http --url=celtic-rebuff-trekker.ngrok-free.dev 5056
+  ```
+  Tắt ngrok trên máy cũ trước (một domain chỉ chạy được một phiên).
+- Nếu dùng **domain ngrok khác**: đổi Return/IPN rồi khởi động lại Backend, **và** sửa IPN URL trên trang quản lý merchant sandbox VNPAY (không sửa thì VNPAY không gọi IPN, đơn không chuyển sang đã thanh toán):
+  ```powershell
+  dotnet user-secrets set "VnPay:ReturnUrl" "https://<domain>/api/ThanhToan/vnpay-return" --project Server
+  dotnet user-secrets set "VnPay:IpnUrl" "https://<domain>/api/ThanhToan/vnpay-ipn" --project Server
+  ```
+- Kiểm tra: mở `https://<domain>/swagger` từ điện thoại dùng 4G được là thông. Trang Return qua ngrok free hiện trang cảnh báo của ngrok trước (bấm Visit Site).
+- Thẻ test: thẻ NCB thử nghiệm VNPAY cấp kèm merchant sandbox (đã dùng cho đơn 20347).
+
+### 6.7. App di động trên MuMu
+
+```powershell
+# Kết nối adb tới MuMu (MuMu 12: cổng 16384; bản cũ: 7555). Cổng xem trong MuMu → Cài đặt → ADB nếu khác.
+adb connect 127.0.0.1:16384
+adb devices
+# Cho app trên MuMu gọi Backend và Metro của máy tính qua localhost
+adb reverse tcp:5056 tcp:5056
+adb reverse tcp:8081 tcp:8081
+```
+
+Tạo `Client/.env.local` (không commit):
+
+```
+EXPO_PUBLIC_API_BASE_URL=http://localhost:5056
+```
+
+Không dùng `adb reverse` thì đặt `http://<IP LAN máy tính>:5056` và mở Windows Firewall cho cổng 5056.
+
+Build và cài bản development (bắt buộc: soát vé dùng SQLCipher, Expo Go không chạy được):
+
+```powershell
+cd Client
+npx expo run:android --device   # chọn thiết bị MuMu
+```
+
+- Lần đầu build Gradle lâu. Thư mục `android/` do Expo tự sinh, không sửa tay.
+- Báo "Unable to load script": chạy lại `adb reverse tcp:8081 tcp:8081`, rồi Reload.
+- Khởi động lại MuMu → chạy lại `adb connect` và 2 lệnh `adb reverse`.
+- Điện thoại thật cắm USB: cũng `npx expo run:android --device`, và `adb -s <serial> reverse tcp:5056 tcp:5056` / `tcp:8081 tcp:8081`.
+
+### 6.8. Gợi ý bố trí khi quay
+
+- **MuMu = máy hành khách** (mua vé, VNPAY, hiện QR động, hủy vé). Thanh toán VNPAY mở trình duyệt ngoài trong MuMu.
+- **Máy soát vé cần camera**: nên dùng điện thoại thật làm máy soát vé, quét QR đang hiện trên màn hình MuMu. Camera MuMu chỉ dùng được khi máy tính có webcam và đã bật trong MuMu.
+- Tài khoản (mật khẩu `123456`): `thinh@smartbus.vn` (hành khách), `soatve01@smartbus.vn` (soát vé), `admin@smartbus.vn` (Web Admin). QR xe demo: `11111111-1111-1111-1111-111111111111`.
+- Gói soát vé chỉ chứa vé có lúc tải → **mua vé / xác thực trước rồi mới mở phiên soát vé** (hoặc bấm cập nhật gói giữa phiên).
+- Demo ngoại tuyến: tắt Wi-Fi/dữ liệu trên **máy soát vé**, không tắt mạng máy tính chạy Backend.
+- Trước khi quay: đăng nhập sẵn, tắt thông báo cá nhân, không mở `secrets.json` hay chuỗi bí mật VNPAY trên màn hình.
+
+### 6.9. Kiểm tra nhanh trước khi quay
+
+```powershell
+cd Client; npx tsc --noEmit; node --test tests/*.test.mjs   # 27/27
+cd ../Admin; npm test; npm run build                         # 6/6
+```
