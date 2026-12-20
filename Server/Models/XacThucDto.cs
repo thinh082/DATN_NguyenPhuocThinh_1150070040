@@ -43,6 +43,11 @@ public class HoSoUuTienDto
     public DateTime hieuLucDen { get; set; } = DateTime.UtcNow.AddYears(1);
 }
 
+public class ThayMinhChungDto
+{
+    public string duongDanMinhChung { get; set; } = string.Empty;
+}
+
 public class TepMinhChungDto
 {
     public Guid maTep { get; set; }

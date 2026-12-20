@@ -17,6 +17,7 @@ public interface IXacThucService
     Task<dynamic> dangKy(DangKyDto thongTin);
     Task<dynamic> layThongTinCaNhan(int nguoiDungId);
     Task<dynamic> nopHoSoUuTien(HoSoUuTienDto hoSo);
+    Task<dynamic> thayMinhChungHoSo(int nguoiDungId, int hoSoId, string? duongDanMinhChung);
     Task<dynamic> duyetHoSoUuTien(int hoSoId, bool chapNhan, int nguoiDuyetId, string? lyDo);
     Task<dynamic> layDanhSachHoSoChoDuyet();
     Task<dynamic> capNhatThongTin(int userId, CapNhatCaNhanDto thongTin);
@@ -410,6 +411,16 @@ public class XacThucService : IXacThucService
         await _context.SaveChangesAsync();
 
         return new { id = hoSoMoi.id, thongBao = "Nộp hồ sơ ưu tiên thành công, đang chờ xét duyệt" };
+    }
+
+    public async Task<dynamic> thayMinhChungHoSo(int nguoiDungId, int hoSoId, string? duongDanMinhChung)
+    {
+        var hoSo = await _context.HoSoUuTiens.FirstOrDefaultAsync(x => x.id == hoSoId) ?? throw new KeyNotFoundException("Không tìm thấy hồ sơ ưu tiên.");
+        if (hoSo.nguoiDungId != nguoiDungId) throw new UnauthorizedAccessException("Hồ sơ không thuộc về tài khoản của bạn.");
+        if (hoSo.trangThai != "ChoDuyet") throw new InvalidOperationException("Chỉ thay được minh chứng khi hồ sơ đang chờ duyệt.");
+        hoSo.duongDanMinhChung = await ChuanHoaMinhChung(duongDanMinhChung, nguoiDungId, true);
+        await _context.SaveChangesAsync();
+        return new { hoSo.id, hoSo.duongDanMinhChung, hoSo.trangThai };
     }
 
     private async Task<string> ChuanHoaMinhChung(string? duongDanGoc, int nguoiDungId, bool choPhepUrl)

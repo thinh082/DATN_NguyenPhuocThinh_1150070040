@@ -5,7 +5,7 @@ import { Icon, InputField, SelectField } from './components/MobileUi';
 import { showToast } from './components/Toast';
 import { StepPager, formStyles, type StepPagerHandle } from './components/StepPager';
 import { Colors } from './constants/colors';
-import { HoSoUuTien, layHoSoCuaToi, layNhomUuTien, NhomUuTien, nopHoSoUuTien, taiLenMinhChung } from './services/xacThucService';
+import { HoSoUuTien, layHoSoCuaToi, layNhomUuTien, NhomUuTien, nopHoSoUuTien, taiLenMinhChung, thayMinhChungHoSo } from './services/xacThucService';
 
 const profileStatuses = {
   ChoDuyet: { label: 'Chờ duyệt', background: Colors.warningSurface, color: Colors.warningText },
@@ -31,22 +31,44 @@ export default function HoSoHanhKhach() {
   }
   useEffect(() => { void reload().catch((e) => showToast(e.message || 'Không tải được hồ sơ.', 'error')); }, []);
 
+  async function chonVaTaiTep(): Promise<{ duongDan: string; tenFile: string } | null> {
+    const res = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'application/pdf'], copyToCacheDirectory: true });
+    if (res.canceled || !res.assets || res.assets.length === 0) return null;
+    const file = res.assets[0];
+    if (file.size && file.size > 5 * 1024 * 1024) {
+      showToast('Kích thước tệp vượt quá 5MB. Vui lòng chọn tệp nhỏ hơn.', 'warning');
+      return null;
+    }
+    const upRes = await taiLenMinhChung({ uri: file.uri, name: file.name, type: file.mimeType || 'image/jpeg' });
+    if (upRes.statusCode !== 200) throw new Error(upRes.message);
+    return { duongDan: upRes.data.duongDan, tenFile: file.name };
+  }
+
   async function chonTepMinhChung() {
     try {
-      const res = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'application/pdf'], copyToCacheDirectory: true });
-      if (res.canceled || !res.assets || res.assets.length === 0) return;
-      const file = res.assets[0];
-      if (file.size && file.size > 5 * 1024 * 1024) {
-        showToast('Kích thước tệp vượt quá 5MB. Vui lòng chọn tệp nhỏ hơn.', 'warning');
-        return;
-      }
       setUploading(true);
-      const upRes = await taiLenMinhChung({ uri: file.uri, name: file.name, type: file.mimeType || 'image/jpeg' });
-      if (upRes.statusCode !== 200) throw new Error(upRes.message);
-      setProof(upRes.data.duongDan);
-      setSelectedFileName(file.name);
+      const tep = await chonVaTaiTep();
+      if (!tep) return;
+      setProof(tep.duongDan);
+      setSelectedFileName(tep.tenFile);
     } catch (e: any) {
       showToast(e.message || 'Không thể tải lên tệp minh chứng.', 'error');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function thayMinhChung(hoSoId: number) {
+    try {
+      setUploading(true);
+      const tep = await chonVaTaiTep();
+      if (!tep) return;
+      const res = await thayMinhChungHoSo(hoSoId, tep.duongDan);
+      if (res.statusCode !== 200) throw new Error(res.message);
+      await reload();
+      showToast('Đã thay minh chứng, hồ sơ vẫn chờ duyệt.', 'success');
+    } catch (e: any) {
+      showToast(e.message || 'Không thay được minh chứng.', 'error');
     } finally {
       setUploading(false);
     }
@@ -89,6 +111,16 @@ export default function HoSoHanhKhach() {
               <Text style={[formStyles.badge, status && { backgroundColor: status.background, color: status.color }]}>{status?.label ?? p.trangThai}</Text>
               <Text style={formStyles.subText}>Hiệu lực: {p.hieuLucTu} đến {p.hieuLucDen}</Text>
               {!!p.lyDo && <Text style={formStyles.subText}>Lý do: {p.lyDo}</Text>}
+              {p.trangThai === 'ChoDuyet' && (
+                <TouchableOpacity accessibilityRole="button" style={formStyles.fileButton} disabled={uploading || busy} onPress={() => thayMinhChung(p.id)}>
+                  {uploading ? <ActivityIndicator size="small" color={Colors.primary} /> : (
+                    <>
+                      <Icon name="swap-horizontal-outline" />
+                      <Text style={formStyles.fileButtonText}>Thay minh chứng</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
             </View>
           );
         }),

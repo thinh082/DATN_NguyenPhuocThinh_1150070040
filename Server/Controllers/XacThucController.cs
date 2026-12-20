@@ -144,6 +144,21 @@ public class XacThucController : ControllerBase
         }
     }
 
+    [HttpPut("ho-so-uu-tien/{hoSoId:int}/minh-chung")]
+    [Authorize(Roles = "HanhKhach")]
+    public async Task<IActionResult> thayMinhChungHoSo(int hoSoId, [FromBody] ThayMinhChungDto dto)
+    {
+        try
+        {
+            var ketQua = await _xacThucService.thayMinhChungHoSo(int.Parse(User.FindFirst("id")!.Value), hoSoId, dto.duongDanMinhChung);
+            return Ok(KetQuaPhanHoi.ThanhCong(ketQua, "Đã thay minh chứng, hồ sơ vẫn chờ duyệt"));
+        }
+        catch (Exception ex)
+        {
+            return Ok(KetQuaPhanHoi.ThatBai(ex.Message, 400));
+        }
+    }
+
     [HttpGet("danh-sach-ho-so-cho-duyet")]
     [Authorize(Roles = "QuanTriVien")]
     public async Task<IActionResult> layDanhSachHoSoChoDuyet()

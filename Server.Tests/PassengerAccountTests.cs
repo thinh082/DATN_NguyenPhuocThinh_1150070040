@@ -54,6 +54,44 @@ public class PassengerAccountTests
     }
 
     [Fact]
+    public async Task PendingPriorityApplicationProofCanBeReplacedByOwnerOnly()
+    {
+        var server = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Server"));
+        var config = new ConfigurationBuilder().SetBasePath(server).AddJsonFile("appsettings.json")
+            .AddJsonFile("appsettings.Development.json", optional: true).AddUserSecrets(typeof(SmartBusDbContext).Assembly, optional: true).Build();
+        var options = new DbContextOptionsBuilder<SmartBusDbContext>().UseSqlServer(config.GetConnectionString("DefaultConnection")).Options;
+        await using var db = new SmartBusDbContext(options);
+        var service = new XacThucService(db, config);
+        var email = $"replace-proof-{Guid.NewGuid():N}@example.invalid";
+        int userId = 0;
+        try
+        {
+            await service.dangKy(new DangKyDto { hoTen = "Test thay minh chung", email = email, matKhau = "test1234" });
+            userId = (await db.NguoiDungs.SingleAsync(x => x.email == email)).id;
+            var priority = await db.NhomDoiTuongs.FirstAsync(x => x.canXacMinh && x.trangThai);
+            await service.nopHoSoUuTien(new HoSoUuTienDto { nguoiDungId = userId, nhomDoiTuongId = priority.id, duongDanMinhChung = "https://example.com/old", hieuLucTu = DateTime.UtcNow.Date, hieuLucDen = DateTime.UtcNow.Date.AddYears(1) });
+            var hoSoId = (await db.HoSoUuTiens.SingleAsync(x => x.nguoiDungId == userId)).id;
+
+            await service.thayMinhChungHoSo(userId, hoSoId, "https://example.com/new");
+            db.ChangeTracker.Clear();
+            var hoSo = await db.HoSoUuTiens.AsNoTracking().SingleAsync(x => x.id == hoSoId);
+            Assert.Equal("https://example.com/new", hoSo.duongDanMinhChung);
+            Assert.Equal("ChoDuyet", hoSo.trangThai);
+
+            var otherUser = await db.NguoiDungs.Where(x => x.id != userId).Select(x => x.id).FirstAsync();
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await service.thayMinhChungHoSo(otherUser, hoSoId, "https://example.com/hack"));
+
+            await db.HoSoUuTiens.Where(x => x.id == hoSoId).ExecuteUpdateAsync(x => x.SetProperty(h => h.trangThai, "DaDuyet").SetProperty(h => h.nguoiDuyetId, userId).SetProperty(h => h.ngayDuyet, DateTime.UtcNow));
+            db.ChangeTracker.Clear();
+            await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.thayMinhChungHoSo(userId, hoSoId, "https://example.com/late"));
+        }
+        finally
+        {
+            if (userId != 0) { await db.HoSoUuTiens.Where(x => x.nguoiDungId == userId).ExecuteDeleteAsync(); await db.NguoiDungs.Where(x => x.id == userId).ExecuteDeleteAsync(); }
+        }
+    }
+
+    [Fact]
     public async Task EveryProvinceHasWardsAndWardsBelongToProvince()
     {
         var server = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Server"));

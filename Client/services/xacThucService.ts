@@ -114,6 +114,9 @@ export async function layPhuongXa(maTinhThanh: number): Promise<PhanHoiApi<DonVi
 export async function xacThucDinhDanh(phuongThuc: PhuongThucXacThuc, duongDanMinhChung?: string): Promise<PhanHoiApi<{ phuongThucXacThuc: PhuongThucXacThuc; ngayXacThuc: string }>> {
   return (await apiClient.post('/api/XacThuc/xac-thuc-dinh-danh', { phuongThuc, duongDanMinhChung })).data;
 }
+export async function thayMinhChungHoSo(hoSoId: number, duongDanMinhChung: string): Promise<PhanHoiApi<{ id: number; duongDanMinhChung: string; trangThai: string }>> {
+  return (await apiClient.put(`/api/XacThuc/ho-so-uu-tien/${hoSoId}/minh-chung`, { duongDanMinhChung })).data;
+}
 export async function layHoSoCuaToi(): Promise<PhanHoiApi<HoSoUuTien[]>> {
   return (await apiClient.get('/api/XacThuc/ho-so-cua-toi')).data;
 }
