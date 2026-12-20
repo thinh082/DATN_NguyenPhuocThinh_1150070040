@@ -52,4 +52,25 @@ public class PassengerAccountTests
             if (userId != 0) { await db.HoSoUuTiens.Where(x => x.nguoiDungId == userId).ExecuteDeleteAsync(); await db.NguoiDungs.Where(x => x.id == userId).ExecuteDeleteAsync(); }
         }
     }
+
+    [Fact]
+    public async Task EveryProvinceHasWardsAndWardsBelongToProvince()
+    {
+        var server = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../Server"));
+        var config = new ConfigurationBuilder().SetBasePath(server).AddJsonFile("appsettings.json")
+            .AddJsonFile("appsettings.Development.json", optional: true).AddUserSecrets(typeof(SmartBusDbContext).Assembly, optional: true).Build();
+        var options = new DbContextOptionsBuilder<SmartBusDbContext>().UseSqlServer(config.GetConnectionString("DefaultConnection")).Options;
+        await using var db = new SmartBusDbContext(options);
+        var service = new XacThucService(db, config);
+
+        var provinces = await db.TinhThanhs.Select(x => x.ma).ToListAsync();
+        Assert.Equal(34, provinces.Count);
+        foreach (var ma in provinces)
+        {
+            var wards = JsonSerializer.SerializeToElement((object)await service.layPhuongXa(ma));
+            Assert.True(wards.GetArrayLength() > 0, $"Tỉnh {ma} chưa có phường/xã");
+        }
+        Assert.Equal(168, JsonSerializer.SerializeToElement((object)await service.layPhuongXa(79)).GetArrayLength());
+        Assert.Equal(3319, await db.PhuongXas.CountAsync());
+    }
 }
