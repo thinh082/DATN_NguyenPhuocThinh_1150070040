@@ -384,5 +384,48 @@ public class MockPaymentAndOrderTests
             }
         }
     }
+    [Fact]
+    public async Task LayHoacCapTheMienPhi_ConcurrentCalls_IssueExactlyOneCard()
+    {
+        var (db, config) = GetContext();
+        await using (db)
+        {
+            var user = new NguoiDung
+            {
+                hoTen = "Test the mien phi dong thoi",
+                email = $"free-card-{Guid.NewGuid():N}@test.local",
+                matKhauBam = "x",
+                vaiTro = "HanhKhach",
+                trangThai = true,
+                phuongThucXacThuc = "VNeID",
+                ngayXacThuc = DateTime.UtcNow,
+                ngayTao = DateTime.UtcNow,
+                ngayCapNhat = DateTime.UtcNow
+            };
+            db.NguoiDungs.Add(user);
+            await db.SaveChangesAsync();
+
+            try
+            {
+                var calls = Enumerable.Range(0, 4).Select(_ => Task.Run(async () =>
+                {
+                    var (ctx, cfg) = GetContext();
+                    await using (ctx)
+                        return ToJson(await new VeService(ctx, new MatMaService(cfg), new SigningKeyService(cfg)).layHoacCapTheMienPhi(user.id));
+                })).ToArray();
+                var results = await Task.WhenAll(calls);
+
+                Assert.Equal(1, await db.Ves.CountAsync(x => x.nguoiDungId == user.id && x.maLoaiVe == ChinhSachTuyen.TheMienPhi));
+                Assert.Single(results.Select(x => x.GetProperty("maVe").GetGuid()).Distinct());
+            }
+            finally
+            {
+                await db.Ves.Where(x => x.nguoiDungId == user.id).ExecuteDeleteAsync();
+                await db.ChiTietDonHangs.Where(x => x.donHang.nguoiDungId == user.id).ExecuteDeleteAsync();
+                await db.DonHangs.Where(x => x.nguoiDungId == user.id).ExecuteDeleteAsync();
+                await db.NguoiDungs.Where(x => x.id == user.id).ExecuteDeleteAsync();
+            }
+        }
+    }
 }
 

@@ -639,6 +639,9 @@ public partial class VeService : IVeService
             throw new UnauthorizedAccessException("Vui lòng xác thực định danh để sử dụng 134 tuyến xe buýt miễn phí.");
 
         var now = DateTime.UtcNow;
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"DECLARE @kq int; EXEC @kq = sp_getapplock @Resource = {"smartbus:the-mien-phi:" + nguoiDungId}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000; IF @kq < 0 THROW 50001, N'Hệ thống đang cấp thẻ, vui lòng thử lại.', 1;");
         var daCoThe = await _context.Ves.AnyAsync(x => x.nguoiDungId == nguoiDungId && x.maLoaiVe == ChinhSachTuyen.TheMienPhi && x.trangThai == "HoatDong" && x.hetHanLuc > now);
         if (!daCoThe)
         {
@@ -661,6 +664,7 @@ public partial class VeService : IVeService
             await _context.SaveChangesAsync();
             await phatHanhVe(donHang.id);
         }
+        await transaction.CommitAsync();
 
         var danhSach = (IEnumerable<dynamic>)await layDanhSachVeNguoiDung(nguoiDungId);
         return danhSach.First(x => x.maLoaiVe == ChinhSachTuyen.TheMienPhi);
