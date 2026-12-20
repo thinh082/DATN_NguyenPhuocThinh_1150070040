@@ -456,25 +456,26 @@ const human: Record<string, string> = {
   STALE_REVOCATION: 'Thu hồi sau khi tải gói',
 };
 
-async function downloadCsv(loai: string) {
+async function downloadCsv(loai: string, dinhDang: 'csv' | 'excel' = 'csv') {
+  const nhan = dinhDang === 'excel' ? 'Excel' : 'CSV';
   try {
-    const res = await fetch(`/api/Admin/xuat-csv/${loai}`, {
+    const res = await fetch(`/api/Admin/xuat-${dinhDang}/${loai}`, {
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
     if (!res.ok) {
-      showToast('Không thể xuất tệp CSV.', 'error');
+      showToast(`Không thể xuất tệp ${nhan}.`, 'error');
       return;
     }
     const blob = await res.blob();
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `smartbus_${loai}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `smartbus_${loai}_${new Date().toISOString().slice(0, 10)}.${dinhDang === 'excel' ? 'xlsx' : 'csv'}`;
     a.click();
-    showToast('Đã xuất tệp CSV.', 'success');
+    showToast(`Đã xuất tệp ${nhan}.`, 'success');
     window.URL.revokeObjectURL(url);
   } catch (err: any) {
-    showToast(err.message || 'Lỗi khi tải tệp CSV', 'error');
+    showToast(err.message || `Lỗi khi tải tệp ${nhan}`, 'error');
   }
 }
 
@@ -1203,6 +1204,9 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
           <button className="btn outline" onClick={() => void downloadCsv('don-hang')} title="Xuất tệp CSV">
             <FileSpreadsheet size={15} /> Xuất CSV
           </button>
+          <button className="btn outline" onClick={() => void downloadCsv('don-hang', 'excel')} title="Xuất tệp Excel (.xlsx)">
+            <FileSpreadsheet size={15} /> Xuất Excel
+          </button>
           <button className="btn outline" onClick={load}>
             <RefreshCw size={15} /> Làm mới
           </button>
@@ -1496,24 +1500,27 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
               <Plus size={17} /> Thêm mới
             </button>
           )}
-          {['tickets', 'orders', 'scans', 'alerts'].includes(page) && (
-            <button
-              className="btn outline"
-              onClick={() => {
-                const loai =
-                  page === 'tickets'
-                    ? 've'
-                    : page === 'orders'
-                    ? 'don-hang'
-                    : page === 'scans'
-                    ? 'luot-di'
-                    : 'canh-bao';
-                void downloadCsv(loai);
-              }}
-            >
-              <Download size={15} /> Xuất CSV
-            </button>
-          )}
+          {['tickets', 'orders', 'scans', 'alerts'].includes(page) &&
+            (['csv', 'excel'] as const).map((dinhDang) => (
+              <button
+                key={dinhDang}
+                className="btn outline"
+                onClick={() => {
+                  const loai =
+                    page === 'tickets'
+                      ? 've'
+                      : page === 'orders'
+                      ? 'don-hang'
+                      : page === 'scans'
+                      ? 'luot-di'
+                      : 'canh-bao';
+                  void downloadCsv(loai, dinhDang);
+                }}
+              >
+                {dinhDang === 'csv' ? <Download size={15} /> : <FileSpreadsheet size={15} />}{' '}
+                {dinhDang === 'csv' ? 'Xuất CSV' : 'Xuất Excel'}
+              </button>
+            ))}
         </div>
       </div>
 

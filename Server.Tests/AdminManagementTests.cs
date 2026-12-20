@@ -243,4 +243,29 @@ public class AdminManagementTests
             Assert.Equal(0xBF, file.FileContents[2]);
         }
     }
+
+    [Fact]
+    public async Task XuatExcel_ReturnsValidXlsxWithHeaderRow()
+    {
+        var (db, _) = GetContext();
+        await using (db)
+        {
+            var controller = CreateController(db);
+            var file = Assert.IsType<FileContentResult>(await controller.XuatExcel("don-hang"));
+            Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", file.ContentType);
+            Assert.EndsWith(".xlsx", file.FileDownloadName);
+
+            using var zip = new System.IO.Compression.ZipArchive(new System.IO.MemoryStream(file.FileContents));
+            Assert.NotNull(zip.GetEntry("[Content_Types].xml"));
+            Assert.NotNull(zip.GetEntry("xl/workbook.xml"));
+            using var reader = new System.IO.StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+            var sheet = System.Xml.Linq.XDocument.Parse(await reader.ReadToEndAsync());
+            System.Xml.Linq.XNamespace ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            var header = sheet.Descendants(ns + "row").First().Descendants(ns + "t").Select(x => x.Value).ToList();
+            Assert.Equal("Mã đơn hàng", header[0]);
+            Assert.Equal(7, header.Count);
+
+            Assert.IsType<BadRequestObjectResult>(await controller.XuatExcel("khong-hop-le"));
+        }
+    }
 }

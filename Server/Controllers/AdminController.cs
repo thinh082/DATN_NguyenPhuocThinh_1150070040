@@ -764,49 +764,54 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
     // 6. XUẤT CSV AN TOÀN (UTF-8 BOM, ANTI-INJECTION)
     // ==========================================
 
-    [HttpGet("xuat-csv/{loai}")]
-    public async Task<IActionResult> XuatCsv(string loai)
+    private async Task<(string[] tieuDe, List<string[]> dong, string ten)?> LayDuLieuXuat(string loai)
     {
-        byte[] bytes;
-        string filename;
         switch (loai.ToLower())
         {
             case "don-hang":
-                var orders = await db.DonHangs.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
-                    .Select(x => new[] { x.maDonHang.ToString(), x.nguoiDung.hoTen, x.tongGiaGoc.ToString(), x.tongMienGiam.ToString(), (x.tongGiaGoc - x.tongMienGiam).ToString(), x.trangThai, x.ngayTao.ToString("yyyy-MM-dd HH:mm:ss") })
-                    .ToListAsync();
-                bytes = GenerateCsv(new[] { "Mã đơn hàng", "Họ tên", "Tổng giá gốc", "Miễn giảm", "Thực thu", "Trạng thái", "Ngày tạo" }, orders);
-                filename = $"smartbus_don_hang_{DateTime.UtcNow:yyyyMMdd}.csv";
-                break;
-
+                return (new[] { "Mã đơn hàng", "Họ tên", "Tổng giá gốc", "Miễn giảm", "Thực thu", "Trạng thái", "Ngày tạo" },
+                    await db.DonHangs.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
+                        .Select(x => new[] { x.maDonHang.ToString(), x.nguoiDung.hoTen, x.tongGiaGoc.ToString(), x.tongMienGiam.ToString(), (x.tongGiaGoc - x.tongMienGiam).ToString(), x.trangThai, x.ngayTao.ToString("yyyy-MM-dd HH:mm:ss") })
+                        .ToListAsync(),
+                    "don_hang");
             case "ve":
-                var tickets = await db.Ves.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
-                    .Select(x => new[] { x.maVe.ToString(), x.nguoiDung.hoTen, x.maLoaiVe, x.tuyenXe != null ? x.tuyenXe.tenTuyen : "Toàn mạng", x.hieuLucTu.ToString("yyyy-MM-dd HH:mm:ss"), x.hetHanLuc.ToString("yyyy-MM-dd HH:mm:ss"), x.trangThai })
-                    .ToListAsync();
-                bytes = GenerateCsv(new[] { "Mã vé", "Hành khách", "Loại vé", "Tuyến", "Hiệu lực từ", "Hết hạn lúc", "Trạng thái" }, tickets);
-                filename = $"smartbus_ve_{DateTime.UtcNow:yyyyMMdd}.csv";
-                break;
-
+                return (new[] { "Mã vé", "Hành khách", "Loại vé", "Tuyến", "Hiệu lực từ", "Hết hạn lúc", "Trạng thái" },
+                    await db.Ves.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
+                        .Select(x => new[] { x.maVe.ToString(), x.nguoiDung.hoTen, x.maLoaiVe, x.tuyenXe != null ? x.tuyenXe.tenTuyen : "Toàn mạng", x.hieuLucTu.ToString("yyyy-MM-dd HH:mm:ss"), x.hetHanLuc.ToString("yyyy-MM-dd HH:mm:ss"), x.trangThai })
+                        .ToListAsync(),
+                    "ve");
             case "luot-di":
-                var rides = await db.LuotDis.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
-                    .Select(x => new[] { x.id.ToString(), x.Ve.maVe.ToString(), x.maLoaiVe, x.congNhanLuc.ToString("yyyy-MM-dd HH:mm:ss"), x.trangThai, x.NhatKyQuetVe.thietBiSoatVe.tenThietBi })
-                    .ToListAsync();
-                bytes = GenerateCsv(new[] { "ID", "Mã vé", "Loại vé", "Thời điểm công nhận", "Trạng thái", "Thiết bị soát" }, rides);
-                filename = $"smartbus_luot_di_{DateTime.UtcNow:yyyyMMdd}.csv";
-                break;
-
+                return (new[] { "ID", "Mã vé", "Loại vé", "Thời điểm công nhận", "Trạng thái", "Thiết bị soát" },
+                    await db.LuotDis.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
+                        .Select(x => new[] { x.id.ToString(), x.Ve.maVe.ToString(), x.maLoaiVe, x.congNhanLuc.ToString("yyyy-MM-dd HH:mm:ss"), x.trangThai, x.NhatKyQuetVe.thietBiSoatVe.tenThietBi })
+                        .ToListAsync(),
+                    "luot_di");
             case "canh-bao":
-                var alerts = await db.CanhBaoGianLans.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
-                    .Select(x => new[] { x.id.ToString(), x.maCanhBao, x.noiDung, x.trangThai, x.ngayTao.ToString("yyyy-MM-dd HH:mm:ss"), x.ketLuan ?? "", x.nhatKyQuetVe.maVeDocDuoc ?? "" })
-                    .ToListAsync();
-                bytes = GenerateCsv(new[] { "ID", "Mã cảnh báo", "Nội dung", "Trạng thái", "Ngày tạo", "Kết luận", "Mã vé" }, alerts);
-                filename = $"smartbus_canh_bao_{DateTime.UtcNow:yyyyMMdd}.csv";
-                break;
-
+                return (new[] { "ID", "Mã cảnh báo", "Nội dung", "Trạng thái", "Ngày tạo", "Kết luận", "Mã vé" },
+                    await db.CanhBaoGianLans.AsNoTracking().OrderByDescending(x => x.id).Take(1000)
+                        .Select(x => new[] { x.id.ToString(), x.maCanhBao, x.noiDung, x.trangThai, x.ngayTao.ToString("yyyy-MM-dd HH:mm:ss"), x.ketLuan ?? "", x.nhatKyQuetVe.maVeDocDuoc ?? "" })
+                        .ToListAsync(),
+                    "canh_bao");
             default:
-                return BadRequest(KetQuaPhanHoi.ThatBai("Loại xuất CSV không hợp lệ. Các loại hỗ trợ: don-hang, ve, luot-di, canh-bao.", 400));
+                return null;
         }
+    }
 
-        return File(bytes, "text/csv; charset=utf-8", filename);
+    [HttpGet("xuat-csv/{loai}")]
+    public async Task<IActionResult> XuatCsv(string loai)
+    {
+        var duLieu = await LayDuLieuXuat(loai);
+        if (duLieu is not { } d)
+            return BadRequest(KetQuaPhanHoi.ThatBai("Loại xuất CSV không hợp lệ. Các loại hỗ trợ: don-hang, ve, luot-di, canh-bao.", 400));
+        return File(GenerateCsv(d.tieuDe, d.dong), "text/csv; charset=utf-8", $"smartbus_{d.ten}_{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
+    [HttpGet("xuat-excel/{loai}")]
+    public async Task<IActionResult> XuatExcel(string loai)
+    {
+        var duLieu = await LayDuLieuXuat(loai);
+        if (duLieu is not { } d)
+            return BadRequest(KetQuaPhanHoi.ThatBai("Loại xuất Excel không hợp lệ. Các loại hỗ trợ: don-hang, ve, luot-di, canh-bao.", 400));
+        return File(XlsxWriter.Tao(d.ten, d.tieuDe, d.dong), XlsxWriter.ContentType, $"smartbus_{d.ten}_{DateTime.UtcNow:yyyyMMdd}.xlsx");
     }
 }
