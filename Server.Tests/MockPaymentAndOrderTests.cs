@@ -204,6 +204,81 @@ public class MockPaymentAndOrderTests
     }
 
     [Fact]
+    public async Task ThanhToanGiaLap_Failure_KeepsOrderPendingAndAllowsRetry()
+    {
+        var (db, config) = GetContext();
+        long? orderId = null;
+        await using (db)
+        {
+            var userId = await db.NguoiDungs.Select(x => x.id).FirstAsync();
+            var fare = await db.GiaVes.FirstAsync(x => x.trangThai && !x.nhomDoiTuong.canXacMinh && x.giaGoc - x.soTienMienGiam > 0);
+            var service = new VeService(db, new MatMaService(config), new SigningKeyService(config));
+
+            var order = new DonHang
+            {
+                maDonHang = Guid.NewGuid(),
+                maYeuCau = Guid.NewGuid(),
+                nguoiDungId = userId,
+                tongGiaGoc = fare.giaGoc,
+                tongMienGiam = fare.soTienMienGiam,
+                trangThai = "ChoThanhToan",
+                ngayTao = DateTime.UtcNow,
+                hetHanLuc = DateTime.UtcNow.AddMinutes(15)
+            };
+            db.DonHangs.Add(order);
+            await db.SaveChangesAsync();
+            orderId = order.id;
+
+            db.ChiTietDonHangs.Add(new ChiTietDonHang
+            {
+                donHangId = order.id,
+                giaVeId = fare.id,
+                soLuong = 1,
+                donGiaGoc = fare.giaGoc,
+                mienGiamMoiVe = fare.soTienMienGiam
+            });
+            await db.SaveChangesAsync();
+
+            try
+            {
+                var failResult = ToJson(await service.thanhToanGiaLap(userId, new ThanhToanGiaLapDto
+                {
+                    donHangId = order.id,
+                    requestId = Guid.NewGuid(),
+                    ketQua = "ThatBai"
+                }));
+                Assert.Equal("ChoThanhToan", failResult.GetProperty("trangThai").GetString());
+
+                db.ChangeTracker.Clear();
+                Assert.Equal("ChoThanhToan", (await db.DonHangs.AsNoTracking().SingleAsync(x => x.id == order.id)).trangThai);
+                Assert.Equal("ThatBai", (await db.ThanhToans.AsNoTracking().SingleAsync(x => x.donHangId == order.id)).trangThai);
+                Assert.False(await db.Ves.AnyAsync(x => x.chiTietDonHang.donHangId == order.id));
+
+                var retryResult = ToJson(await service.thanhToanGiaLap(userId, new ThanhToanGiaLapDto
+                {
+                    donHangId = order.id,
+                    requestId = Guid.NewGuid(),
+                    ketQua = "ThanhCong"
+                }));
+                Assert.Equal("DaThanhToan", retryResult.GetProperty("trangThai").GetString());
+
+                db.ChangeTracker.Clear();
+                Assert.Equal(1, await db.Ves.CountAsync(x => x.chiTietDonHang.donHangId == order.id));
+            }
+            finally
+            {
+                if (orderId.HasValue)
+                {
+                    await db.Ves.Where(x => x.chiTietDonHang.donHangId == orderId.Value).ExecuteDeleteAsync();
+                    await db.ThanhToans.Where(x => x.donHangId == orderId.Value).ExecuteDeleteAsync();
+                    await db.ChiTietDonHangs.Where(x => x.donHangId == orderId.Value).ExecuteDeleteAsync();
+                    await db.DonHangs.Where(x => x.id == orderId.Value).ExecuteDeleteAsync();
+                }
+            }
+        }
+    }
+
+    [Fact]
     public async Task ThanhToanGiaLap_CancelOrder_PreventsSubsequentPayment()
     {
         var (db, config) = GetContext();

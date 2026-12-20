@@ -386,7 +386,6 @@ public partial class VeService : IVeService
 
         var donHang = await _context.DonHangs
             .Include(x => x.ChiTietDonHangs)
-            .Include(x => x.ThanhToan)
             .FirstOrDefaultAsync(x => x.id == thongTin.donHangId);
 
         if (donHang == null)
@@ -507,7 +506,6 @@ public partial class VeService : IVeService
             };
 
             await _context.ThanhToans.AddAsync(thanhToan);
-            donHang.trangThai = "ThatBai";
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
@@ -517,7 +515,7 @@ public partial class VeService : IVeService
                 maDonHang = donHang.maDonHang,
                 requestId = thongTin.requestId,
                 soTien,
-                trangThai = "ThatBai",
+                trangThai = donHang.trangThai,
                 thongBao = "Thanh toán mô phỏng thất bại. Bạn có thể thử lại hoặc hủy đơn hàng."
             };
         }
