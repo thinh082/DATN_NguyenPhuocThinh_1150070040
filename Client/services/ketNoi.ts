@@ -25,7 +25,7 @@ export function useKetNoiMayChu(): boolean | null {
     void check();
     const timer = setInterval(check, CHU_KY_KIEM_TRA_MS);
     return () => { active = false; clearInterval(timer); };
-  }, []);
+  }, [mang.isConnected]);
   if (mang.isConnected === false) return false;
   return trucTuyen;
 }

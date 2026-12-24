@@ -6,7 +6,6 @@ import {
   Modal,
   Platform,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -24,7 +23,7 @@ import { useKetNoiMayChu } from './services/ketNoi';
 import { headerInset, Icon } from './components/MobileUi';
 import { showToast, ToastViewport } from './components/Toast';
 import { apiClient } from './services/api';
-import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi, boQuaSuKienLoi, layThongKeThoiGian, xuatSoDoThoiGianCsv } from './services/khoSoatVe';
+import { docGoi, dongBoNhatKy, luuGoi, moKho, quetVaLuu, layThongKeDongBo, datLaiSuKienLoi, boQuaSuKienLoi } from './services/khoSoatVe';
 import type { GoiKiemTra } from './services/soatVeOffline.mjs';
 
 type Device = { id: number; tenThietBi: string };
@@ -37,8 +36,9 @@ type Trip = {
   tenLoTrinh?: string;
   gioKhoiHanhDuKien?: string;
   bienSo: string;
+  mienPhi?: boolean;
 };
-type DropdownOption = { id: number | null; title: string; badge?: string; detail?: string };
+type DropdownOption = { id: number | null; title: string; badge?: string; detail?: string; tinhPhi?: boolean };
 
 const allRoutes = { id: null, title: 'Tất cả tuyến đang chạy' };
 const normalizeSearch = (value: string) =>
@@ -75,7 +75,7 @@ function SearchableDropdown({ label, placeholder, searchLabel, emptyLabel, optio
         onPress={() => { setQuery(''); setOpen(true); }}
       >
         <View style={styles.optionContent}>
-          {selected?.badge && <Text style={styles.routeBadge}>{selected.badge}</Text>}
+          {selected?.badge && <Text style={[styles.routeBadge, selected.tinhPhi && styles.routeBadgeTinhPhi]}>{selected.badge}</Text>}
           <Text style={selected ? styles.optionTitle : styles.optionDetail}>{selected?.title ?? placeholder}</Text>
           {selected?.detail && <Text style={styles.optionDetail}>{selected.detail}</Text>}
         </View>
@@ -118,7 +118,7 @@ function SearchableDropdown({ label, placeholder, searchLabel, emptyLabel, optio
                     onPress={() => { onSelect(item.id); setOpen(false); }}
                   >
                     <View style={styles.optionContent}>
-                      {item.badge && <Text style={styles.routeBadge}>{item.badge}</Text>}
+                      {item.badge && <Text style={[styles.routeBadge, item.tinhPhi && styles.routeBadgeTinhPhi]}>{item.badge}</Text>}
                       <Text style={styles.optionTitle}>{item.title}</Text>
                       {item.detail && <Text style={styles.optionDetail}>{item.detail}</Text>}
                     </View>
@@ -149,7 +149,6 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   const [message, setMessage] = useState('Tải dữ liệu khi có mạng trước khi quét.');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [thoiGian, setThoiGian] = useState<Awaited<ReturnType<typeof layThongKeThoiGian>> | null>(null);
   const [syncStats, setSyncStats] = useState<{ choXuLy: number; biLoi: number; daDongBo: number; danhSachLoi?: { event_id: string; server_reason: string | null; scanned_at: string }[] } | null>(null);
   const screenScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const lock = useRef(false);
@@ -177,13 +176,11 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         opened = await moKho(userId);
         const saved = await docGoi(opened);
         const stats = await layThongKeDongBo(opened).catch(() => null);
-        const soDo = await layThongKeThoiGian(opened).catch(() => null);
         if (live) {
           setDb(opened);
           setStorageError(null);
           setPack(saved);
           if (stats) setSyncStats(stats);
-          if (soDo) setThoiGian(soDo);
         } else {
           await opened.closeAsync();
         }
@@ -242,6 +239,16 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     }
   }
 
+  const laPhienKhongTonTai = (e: any) => e?.response?.status === 404 || e?.statusCode === 404;
+
+  async function xoaPhienCu() {
+    if (!db) return;
+    await db.runAsync('DELETE FROM package WHERE id=1');
+    setPack(null);
+    setScanning(false);
+    setMessage('Phiên soát vé cũ không còn trên máy chủ nên đã được đóng trên máy. Hãy mở phiên mới. Các lượt chưa đồng bộ vẫn được giữ.');
+  }
+
   async function refreshPackage() {
     if (!db || !pack) return;
     if (isOffline) {
@@ -256,7 +263,8 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       setPack(res.data.data);
       setMessage(`Đã cập nhật gói mới (${res.data.data.ves.length} vé).`);
     } catch (e: any) {
-      setMessage(e.message || 'Không cập nhật được gói kiểm tra.');
+      if (laPhienKhongTonTai(e)) await xoaPhienCu();
+      else setMessage(e.message || 'Không cập nhật được gói kiểm tra.');
     } finally {
       setBusy(false);
     }
@@ -278,8 +286,6 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
       }
       const stats = await layThongKeDongBo(db).catch(() => null);
       if (stats) setSyncStats(stats);
-      const soDo = await layThongKeThoiGian(db).catch(() => null);
-      if (soDo) setThoiGian(soDo);
       void tuDongBo();
     } catch (e: any) {
       setMessage(e.message || 'Không thể lưu kết quả quét.');
@@ -332,13 +338,15 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     try {
       setBusy(true);
       const response = await apiClient.post('/api/VanHanh/ket-thuc-phien-soat-ve', { phienId: pack.phienId });
+      if (response.data.statusCode === 404) return await xoaPhienCu();
       if (response.data.statusCode !== 200) throw new Error(response.data.message);
       await db.runAsync('DELETE FROM package WHERE id=1');
       setPack(null);
       setScanning(false);
       setMessage('Đã kết thúc phiên. Các lượt chưa đồng bộ vẫn được lưu an toàn trên máy.');
     } catch (e: any) {
-      setMessage(e.message || 'Không kết thúc được phiên. Hãy kiểm tra kết nối.');
+      if (laPhienKhongTonTai(e)) await xoaPhienCu();
+      else setMessage(e.message || 'Không kết thúc được phiên. Hãy kiểm tra kết nối.');
     } finally {
       setBusy(false);
     }
@@ -449,7 +457,8 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     routes.set(item.tuyenXeId, {
       id: item.tuyenXeId,
       title: item.tenTuyen,
-      badge: item.maTuyen ? `Tuyến ${item.maTuyen}` : undefined,
+      badge: `${item.maTuyen ? `Tuyến ${item.maTuyen} · ` : ''}${item.mienPhi ? 'Miễn phí' : 'Tính phí'}`,
+      tinhPhi: !item.mienPhi,
     });
   }
   const visibleTrips = trips.filter(item => route === null || item.tuyenXeId === route);
@@ -479,36 +488,6 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
         </View>
       </View>
 
-      {!!thoiGian && thoiGian.xacThuc.soMau > 0 && (
-        <View style={styles.syncStatsBox}>
-          <View style={styles.heading}>
-            <Icon name="speedometer-outline" />
-            <Text style={styles.cardTitle}>Thời gian xác thực ({thoiGian.xacThuc.soMau} lần quét)</Text>
-          </View>
-          <Text style={styles.syncStatsText}>
-            Kiểm tra QR: TB {thoiGian.xacThuc.trungBinh} ms · p95 {thoiGian.xacThuc.p95} ms · max {thoiGian.xacThuc.lonNhat} ms
-          </Text>
-          <Text style={styles.syncStatsText}>
-            Gồm ghi SQLCipher: TB {thoiGian.tong.trungBinh ?? '–'} ms · p95 {thoiGian.tong.p95 ?? '–'} ms · max {thoiGian.tong.lonNhat ?? '–'} ms
-          </Text>
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={styles.btnSecondary}
-            disabled={!db}
-            onPress={async () => {
-              if (!db) return;
-              try {
-                await Share.share({ title: 'So do thoi gian soat ve', message: await xuatSoDoThoiGianCsv(db) });
-              } catch (e: any) {
-                showToast(e?.message || 'Không xuất được số đo.', 'error');
-              }
-            }}
-          >
-            <Icon name="share-outline" size={18} />
-            <Text style={styles.btnSecondaryText}>Xuất số đo (CSV)</Text>
-          </TouchableOpacity>
-        </View>
-      )}
 
       {syncStats && (
         <View style={styles.syncStatsBox}>
@@ -609,7 +588,8 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
               return {
                 id: item.id,
                 title: item.tenLoTrinh || item.tenTuyen,
-                badge: `Chuyến #${item.id}${chieuText ? ` · ${chieuText}` : ''}`,
+                badge: `Chuyến #${item.id}${chieuText ? ` · ${chieuText}` : ''} · ${item.mienPhi ? 'Miễn phí' : 'Tính phí'}`,
+                tinhPhi: !item.mienPhi,
                 detail: `Biển số: ${item.bienSo}${gio ? ` · Xuất bến: ${gio}` : ''}`,
               };
             })}
@@ -934,6 +914,7 @@ const styles = StyleSheet.create({
   optionDetail: { fontSize: 14, color: Colors.textSecondary },
   optionEmpty: { paddingVertical: 16, textAlign: 'center' },
   routeBadge: { alignSelf: 'flex-start', borderRadius: 8, paddingVertical: 3, paddingHorizontal: 8, backgroundColor: Colors.primaryLight, color: Colors.primaryDark, fontSize: 12, fontWeight: '700' },
+  routeBadgeTinhPhi: { backgroundColor: Colors.dangerSurface, color: Colors.danger, fontWeight: '600' },
   btnPrimary: { ...centeredAction, backgroundColor: Colors.primary },
   btnPrimaryText: { flexShrink: 1, textAlign: 'center', color: Colors.white, fontWeight: '700', fontSize: 14 },
   scanButton: { minHeight: 54 },

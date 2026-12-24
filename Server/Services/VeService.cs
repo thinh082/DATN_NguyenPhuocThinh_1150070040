@@ -647,6 +647,7 @@ public partial class VeService : IVeService
         {
             var giaVe = await _context.GiaVes.FirstOrDefaultAsync(x => x.maLoaiVe == ChinhSachTuyen.TheMienPhi && x.trangThai && x.hieuLucTu <= now && (x.hieuLucDen == null || x.hieuLucDen > now))
                 ?? throw new InvalidOperationException("Chính sách miễn phí 134 tuyến hiện không còn hiệu lực.");
+            // T3.04 Chưa có thẻ: tạo đơn 0 đồng
             var donHang = new DonHang
             {
                 maDonHang = Guid.NewGuid(),
@@ -662,10 +663,12 @@ public partial class VeService : IVeService
             donHang.ChiTietDonHangs.Add(new ChiTietDonHang { giaVeId = giaVe.id, soLuong = 1, donGiaGoc = 0, mienGiamMoiVe = 0 });
             _context.DonHangs.Add(donHang);
             await _context.SaveChangesAsync();
+            // T3.05 Phát hành và ký vé: xem HT.01
             await phatHanhVe(donHang.id);
         }
         await transaction.CommitAsync();
 
+        // T3.06 Trả thẻ về app: xem HT.06
         var danhSach = (IEnumerable<dynamic>)await layDanhSachVeNguoiDung(nguoiDungId);
         return danhSach.First(x => x.maLoaiVe == ChinhSachTuyen.TheMienPhi);
     }

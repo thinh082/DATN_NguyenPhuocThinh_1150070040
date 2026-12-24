@@ -12,7 +12,7 @@ import {
   Modal,
   Pressable,
 } from 'react-native';
-import * as ScreenCapture from 'expo-screen-capture';
+import * as ScreenCapture from 'expo-screen-capture';//////////
 import * as Brightness from 'expo-brightness';
 import QRCode from 'react-native-qrcode-svg';
 import SoatVeScreen from './SoatVeScreen';
@@ -77,6 +77,7 @@ export default function App() {
   const [xeDaNhanDien, setXeDaNhanDien] = useState<any | null>(null);
   const [bieuGiaMuaVe, setBieuGiaMuaVe] = useState<BieuGiaMuaVe | null>(null);
   const [cheDoVi, setCheDoVi] = useState<'mienPhi' | 'tinhPhi'>('tinhPhi');
+  const [loaiVeMua, setLoaiVeMua] = useState<'VeLuot' | 'VeThang'>('VeLuot');
   const [chonViVisible, setChonViVisible] = useState(false);
 
   // Quản lý độ sáng ban đầu trước khi bật màn QR
@@ -180,7 +181,6 @@ export default function App() {
     return () => clearInterval(timer);
   }, [manHinhCon, veChon]);
 
-  // Xu ly Dang nhap
   const xuLyDangNhap = async () => {
     try {
       setDangTai(true);
@@ -765,37 +765,55 @@ export default function App() {
             {cheDoVi === 'tinhPhi' && <View style={styles.card}>
               <Text style={styles.cardTitle}>Mua vé tuyến tính phí</Text>
               {danhSachGia.length === 0 && <Text style={styles.emptyText}>Chưa có biểu giá tuyến tính phí.</Text>}
-              {danhSachGia.map((g) => (
-                <View key={g.id} style={styles.fareRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.fareTitle}>{g.tenLoaiVe} - {g.tenNhomDoiTuong}</Text>
-                    <Text style={styles.ticketRowSubText}>Tuyến: {g.maTuyen ? `${g.maTuyen} · ` : ''}{g.tenTuyen}</Text>
-                    {g.coGiaChang ? (
-                      <Text style={styles.farePrice}>Giá theo chặng: {(g.giaChangThapNhat ?? 0).toLocaleString('vi-VN')} – {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
-                    ) : (
-                      <>
-                        <Text style={styles.ticketRowSubText}>Giá gốc {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
-                        {g.soTienMienGiam > 0 && <Text style={styles.ticketRowSubText}>Miễn giảm {g.soTienMienGiam.toLocaleString('vi-VN')} đ</Text>}
-                        <Text style={styles.farePrice}>Thực thu {g.giaThucThu.toLocaleString('vi-VN')} đ</Text>
-                      </>
-                    )}
+              <View style={styles.fareTabs}>
+                {([['VeLuot', 'Vé lượt'], ['VeThang', 'Vé tháng']] as const).map(([loai, tieuDe]) => {
+                  const chon = loaiVeMua === loai;
+                  return (
+                    <TouchableOpacity key={loai} accessibilityRole="tab" accessibilityState={{ selected: chon }} style={[styles.fareTab, chon && styles.fareTabActive]} onPress={() => setLoaiVeMua(loai)}>
+                      <Text style={[styles.fareTabText, chon && styles.fareTabTextActive]}>{tieuDe} ({danhSachGia.filter((g) => (g.maLoaiVe === 'VeLuot') === (loai === 'VeLuot')).length})</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+              {[loaiVeMua].map((loai) => {
+                const ds = danhSachGia.filter((g) => (g.maLoaiVe === 'VeLuot') === (loai === 'VeLuot'));
+                return (
+                  <View key={loai} style={styles.fareGroup}>
+                    {ds.length === 0 && danhSachGia.length > 0 && <Text style={styles.emptyText}>Chưa có {loai === 'VeLuot' ? 'vé lượt' : 'vé tháng'} cho tuyến tính phí.</Text>}
+                    {ds.map((g) => (
+                      <View key={g.id} style={styles.fareRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.fareTitle}>{g.tenLoaiVe} - {g.tenNhomDoiTuong}</Text>
+                          <Text style={styles.ticketRowSubText}>Tuyến: {g.maTuyen ? `${g.maTuyen} · ` : ''}{g.tenTuyen}</Text>
+                          {g.coGiaChang ? (
+                            <Text style={styles.farePrice}>Giá theo chặng: {(g.giaChangThapNhat ?? 0).toLocaleString('vi-VN')} – {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
+                          ) : (
+                            <>
+                              <Text style={styles.ticketRowSubText}>Giá gốc {g.giaGoc.toLocaleString('vi-VN')} đ</Text>
+                              {g.soTienMienGiam > 0 && <Text style={styles.ticketRowSubText}>Miễn giảm {g.soTienMienGiam.toLocaleString('vi-VN')} đ</Text>}
+                              <Text style={styles.farePrice}>Thực thu {g.giaThucThu.toLocaleString('vi-VN')} đ</Text>
+                            </>
+                          )}
+                        </View>
+                        <TouchableOpacity
+                          style={styles.buyBtn}
+                          onPress={() => {
+                            if (g.tuyenXeId != null) {
+                              setBieuGiaMuaVe({
+                                giaVeId: g.id, tuyenXeId: g.tuyenXeId, tenLoaiVe: g.tenLoaiVe,
+                                tenTuyen: g.tenTuyen, maTuyen: g.maTuyen, coGiaChang: g.coGiaChang,
+                                giaGoc: g.giaGoc, giaThucThu: g.giaThucThu,
+                              });
+                            }
+                          }}
+                        >
+                          <Text style={styles.buyBtnText}>Chọn tuyến</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
                   </View>
-                  <TouchableOpacity
-                    style={styles.buyBtn}
-                    onPress={() => {
-                      if (g.tuyenXeId != null) {
-                        setBieuGiaMuaVe({
-                          giaVeId: g.id, tuyenXeId: g.tuyenXeId, tenLoaiVe: g.tenLoaiVe,
-                          tenTuyen: g.tenTuyen, maTuyen: g.maTuyen, coGiaChang: g.coGiaChang,
-                          giaGoc: g.giaGoc, giaThucThu: g.giaThucThu,
-                        });
-                      }
-                    }}
-                  >
-                    <Text style={styles.buyBtnText}>Chọn tuyến</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
+                );
+              })}
             </View>}
           </View>
         )}
@@ -967,6 +985,12 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, color: Colors.textMuted, textAlign: 'center', paddingVertical: 16 },
   fareRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.background },
   fareTitle: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+  fareGroup: { gap: 10 },
+  fareTabs: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  fareTab: { flex: 1, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: Colors.border, alignItems: 'center', backgroundColor: Colors.background },
+  fareTabActive: { backgroundColor: Colors.primary, borderColor: Colors.primary },
+  fareTabText: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary },
+  fareTabTextActive: { color: Colors.white },
   farePrice: { fontSize: 18, fontWeight: '800', color: Colors.primary, marginTop: 4 },
   buyBtn: { minHeight: 48, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primary, padding: 12, borderRadius: 12 },
   buyBtnText: { color: Colors.white, fontSize: 13, fontWeight: '700' },

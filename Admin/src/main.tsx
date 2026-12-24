@@ -36,6 +36,8 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import { paginate } from './pagination';
 import { Pagination } from './TablePagination';
+import { SearchSelect } from './SearchSelect';
+import { DateTimeField, TimeField, nowRounded } from './DateTimeField';
 import { showToast, ToastViewport } from './Toast';
 import './style.css';
 
@@ -532,6 +534,10 @@ function downloadQrPng(bienSo: string) {
 function NewTrip({ close, done }: { close: () => void; done: () => void }) {
   const [routes, setRoutes] = useState<Row[]>([]);
   const [vehicles, setVehicles] = useState<Row[]>([]);
+  const [loTrinhId, setLoTrinhId] = useState<string | number>('');
+  const [xeBuytId, setXeBuytId] = useState<string | number>('');
+  const [start, setStart] = useState(() => nowRounded());
+  const [end, setEnd] = useState(() => nowRounded(12 * 60));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -545,14 +551,14 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
+    if (!loTrinhId || !xeBuytId) return showToast('Vui lòng chọn lộ trình và phương tiện.', 'error');
     try {
       setBusy(true);
       await post('/api/Admin/chuyen-xe', {
-        loTrinhId: Number(form.get('loTrinhId')),
-        xeBuytId: Number(form.get('xeBuytId')),
-        gioKhoiHanhDuKien: new Date(String(form.get('start'))).toISOString(),
-        gioKetThucDuKien: new Date(String(form.get('end'))).toISOString(),
+        loTrinhId: Number(loTrinhId),
+        xeBuytId: Number(xeBuytId),
+        gioKhoiHanhDuKien: new Date(start).toISOString(),
+        gioKetThucDuKien: new Date(end).toISOString(),
       });
       showToast('Đã tạo chuyến xe.', 'success');
       done();
@@ -579,35 +585,29 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
           <div className="form-grid">
             <label>
               Lộ trình *
-              <select name="loTrinhId" required defaultValue="">
-                <option value="" disabled>
-                  Chọn lộ trình
-                </option>
-                {routes.map((x) => (
-                  <option value={x.id} key={x.id}>
-                    {x.tenTuyen} · {x.tenLoTrinh} ({human[x.chieu] || x.chieu})
-                  </option>
-                ))}
-              </select>
+              <SearchSelect
+                ariaLabel="Lộ trình"
+                placeholder="Chọn lộ trình"
+                value={loTrinhId}
+                onChange={setLoTrinhId}
+                options={routes.map((x) => ({ value: x.id, label: `${x.maTuyen ? `${x.maTuyen} · ` : ''}${x.tenTuyen} · ${x.tenLoTrinh} (${human[x.chieu] || x.chieu})` }))}
+              />
             </label>
             <label>
               Phương tiện *
-              <select name="xeBuytId" required defaultValue="">
-                <option value="" disabled>
-                  Chọn xe
-                </option>
-                {vehicles.map((x) => (
-                  <option value={x.id} key={x.id}>
-                    {x.bienSo}
-                  </option>
-                ))}
-              </select>
+              <SearchSelect
+                ariaLabel="Phương tiện"
+                placeholder="Chọn xe"
+                value={xeBuytId}
+                onChange={setXeBuytId}
+                options={vehicles.map((x) => ({ value: x.id, label: x.bienSo }))}
+              />
             </label>
             <label>
-              Khởi hành dự kiến *<input name="start" type="datetime-local" required />
+              Khởi hành dự kiến *<DateTimeField value={start} onChange={setStart} />
             </label>
             <label>
-              Kết thúc dự kiến *<input name="end" type="datetime-local" required />
+              Kết thúc dự kiến *<DateTimeField value={end} onChange={setEnd} />
             </label>
           </div>
           <div className="modal-actions">
@@ -624,17 +624,19 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
   );
 }
 
-function NewPattern({ close, done }: { close: () => void; done: () => void }) {
+function NewPattern({ close, done, editId }: { close: () => void; done: () => void; editId?: number }) {
   const [tuyens, setTuyens] = useState<Row[]>([]);
   const [allStops, setAllStops] = useState<Row[]>([]);
   const [tuyenId, setTuyenId] = useState<number | ''>('');
   const [chieu, setChieu] = useState<'Di' | 'Ve'>('Di');
   const [tenLoTrinh, setTenLoTrinh] = useState('');
-  const [hieuLucTu, setHieuLucTu] = useState(new Date().toISOString().slice(0, 16));
+  const [hieuLucTu, setHieuLucTu] = useState(() => nowRounded());
   const [hieuLucDen, setHieuLucDen] = useState('');
   const [selectedStops, setSelectedStops] = useState<Row[]>([]);
   const [stopToAdd, setStopToAdd] = useState<number | ''>('');
   const [busy, setBusy] = useState(false);
+  const [soChuyen, setSoChuyen] = useState(0);
+  const taoPhienBanMoi = !!editId && soChuyen > 0;
 
   useEffect(() => {
     Promise.all([api<Row[]>('/api/VanHanh/danh-sach-tuyen'), api<Row[]>('/api/VanHanh/danh-sach-tram-dung')])
@@ -643,7 +645,22 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
         setAllStops(sList.filter((x) => x.trangThai));
       })
       .catch((e) => showToast(e.message, 'error'));
-  }, []);
+    if (!editId) return;
+    api<Row>(`/api/Admin/lo-trinh/${editId}`)
+      .then((d) => {
+        setTuyenId(d.tuyenXeId);
+        setChieu(d.chieu);
+        setTenLoTrinh(d.tenLoTrinh ?? '');
+        setSoChuyen(d.soChuyen ?? 0);
+        const toLocal = (v?: string) => (v ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(v) ? v : `${v}Z`).toLocaleString('sv').slice(0, 16).replace(' ', 'T') : '');
+        if (!d.soChuyen) {
+          setHieuLucTu(toLocal(d.hieuLucTu));
+          setHieuLucDen(toLocal(d.hieuLucDen));
+        }
+        setSelectedStops((d.danhSachTram ?? []).map((t: Row) => ({ id: t.tramDungId, maTram: t.maTram, tenTram: t.tenTram, diaChi: t.diaChi })));
+      })
+      .catch((e) => showToast(e.message, 'error'));
+  }, [editId]);
 
   function handleAddStop() {
     if (!stopToAdd) return;
@@ -687,15 +704,17 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
 
     try {
       setBusy(true);
-      await post('/api/Admin/lo-trinh', {
+      const body = {
         tuyenXeId: Number(tuyenId),
         chieu,
         tenLoTrinh: tenLoTrinh.trim(),
         hieuLucTu: new Date(hieuLucTu).toISOString(),
         hieuLucDen: hieuLucDen ? new Date(hieuLucDen).toISOString() : null,
         danhSachTramId: selectedStops.map((s) => s.id),
-      });
-      showToast('Đã tạo lộ trình.', 'success');
+      };
+      if (editId && !taoPhienBanMoi) await api(`/api/Admin/lo-trinh/${editId}`, { method: 'PUT', body: JSON.stringify(body) });
+      else await post('/api/Admin/lo-trinh', body);
+      showToast(!editId ? 'Đã tạo lộ trình.' : taoPhienBanMoi ? 'Đã tạo phiên bản lộ trình mới.' : 'Đã cập nhật lộ trình.', 'success');
       done();
     } catch (err: any) {
       showToast(err.message || 'Không thể tạo lộ trình.', 'error');
@@ -706,11 +725,16 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
 
   return (
     <div className="modal-backdrop" onClick={close}>
-      <div className="modal" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-heading">
           <div>
             <span className="eyebrow">LỘ TRÌNH VÀ TRẠM</span>
-            <h2>Tạo lộ trình tuyến mới</h2>
+            <h2>{!editId ? 'Tạo lộ trình tuyến mới' : taoPhienBanMoi ? 'Sửa lộ trình (tạo phiên bản mới)' : 'Sửa lộ trình'}</h2>
+            {taoPhienBanMoi && (
+              <p style={{ fontSize: 12, color: '#B45309', marginTop: 6 }}>
+                Lộ trình đã có {soChuyen} chuyến sử dụng nên không sửa trực tiếp. Lưu sẽ tạo phiên bản mới có hiệu lực từ thời điểm bên dưới; phiên bản cũ tự kết thúc.
+              </p>
+            )}
           </div>
           <button className="icon-button" onClick={close}>
             <X size={18} />
@@ -720,25 +744,20 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
           <div className="form-grid">
             <label>
               Tuyến xe *
-              <select
-                required
+              <SearchSelect
+                ariaLabel="Tuyến xe"
+                placeholder="Chọn tuyến xe"
                 value={tuyenId}
-                onChange={(e) => setTuyenId(Number(e.target.value))}
-              >
-                <option value="" disabled>
-                  Chọn tuyến xe
-                </option>
-                {tuyens.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.maTuyen} - {t.tenTuyen}
-                  </option>
-                ))}
-              </select>
+                disabled={!!editId}
+                onChange={(v) => setTuyenId(Number(v))}
+                options={tuyens.map((t) => ({ value: t.id, label: `${t.maTuyen} - ${t.tenTuyen}` }))}
+              />
             </label>
             <label>
               Chiều di chuyển *
               <select
                 value={chieu}
+                disabled={!!editId}
                 onChange={(e) => setChieu(e.target.value as 'Di' | 'Ve')}
               >
                 <option value="Di">Lượt đi (Di)</option>
@@ -756,20 +775,11 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
             </label>
             <label>
               Hiệu lực từ *
-              <input
-                type="datetime-local"
-                value={hieuLucTu}
-                onChange={(e) => setHieuLucTu(e.target.value)}
-                required
-              />
+              <DateTimeField value={hieuLucTu} onChange={setHieuLucTu} />
             </label>
             <label>
               Hiệu lực đến (tùy chọn)
-              <input
-                type="datetime-local"
-                value={hieuLucDen}
-                onChange={(e) => setHieuLucDen(e.target.value)}
-              />
+              <DateTimeField value={hieuLucDen} onChange={setHieuLucDen} allowEmpty />
             </label>
           </div>
 
@@ -780,18 +790,15 @@ function NewPattern({ close, done }: { close: () => void; done: () => void }) {
             </p>
 
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-              <select
-                style={{ flex: 1 }}
-                value={stopToAdd}
-                onChange={(e) => setStopToAdd(Number(e.target.value))}
-              >
-                <option value="">-- Chọn trạm dừng để thêm --</option>
-                {allStops.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    [{s.maTram}] {s.tenTram}
-                  </option>
-                ))}
-              </select>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <SearchSelect
+                  ariaLabel="Trạm dừng"
+                  placeholder="-- Chọn trạm dừng để thêm --"
+                  value={stopToAdd}
+                  onChange={(v) => setStopToAdd(Number(v))}
+                  options={allStops.map((st) => ({ value: st.id, label: `[${st.maTram}] ${st.tenTram}` }))}
+                />
+              </div>
               <button
                 type="button"
                 className="btn outline"
@@ -886,7 +893,7 @@ function ViewPatternModal({ patternId, close }: { patternId: number; close: () =
 
   return (
     <div className="modal-backdrop" onClick={close}>
-      <div className="modal" style={{ maxWidth: 580 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-heading">
           <div>
             <span className="eyebrow">CHI TIẾT LỘ TRÌNH</span>
@@ -1360,6 +1367,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
   const [newTrip, setNewTrip] = useState(false);
   const [newPattern, setNewPattern] = useState(false);
   const [viewPatternId, setViewPatternId] = useState<number | null>(null);
+  const [editPatternId, setEditPatternId] = useState<number | null>(null);
   const [qrVehicle, setQrVehicle] = useState<Row | null>(null);
   const [showEndedTrips, setShowEndedTrips] = useState(false);
 
@@ -1606,7 +1614,10 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
                     <td>
                       <div className="row-actions">
                         {page === 'patterns' && (
-                          <button onClick={() => setViewPatternId(row.id)}>Xem trạm</button>
+                          <>
+                            <button onClick={() => setViewPatternId(row.id)}>Xem trạm</button>
+                            <button onClick={() => setEditPatternId(row.id)}>Sửa</button>
+                          </>
                         )}
                         {section.save && page !== 'users' && (
                           <button onClick={() => setEditing(row)}>Sửa</button>
@@ -1776,6 +1787,7 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
       {newTrip && <NewTrip close={() => setNewTrip(false)} done={() => { setNewTrip(false); void load(); }} />}
       {newPattern && <NewPattern close={() => setNewPattern(false)} done={() => { setNewPattern(false); void load(); }} />}
       {viewPatternId && <ViewPatternModal patternId={viewPatternId} close={() => setViewPatternId(null)} />}
+      {editPatternId && <NewPattern editId={editPatternId} close={() => setEditPatternId(null)} done={() => { setEditPatternId(null); void load(); }} />}
 
       {editing && section.fields && (
         <div className="modal-backdrop" onClick={() => setEditing(null)}>
@@ -1811,6 +1823,8 @@ function DataPage({ page }: { page: Exclude<Page, 'overview'> }) {
                           <option value="true">{f.labels?.[0] ?? 'Hoạt động'}</option>
                           <option value="false">{f.labels?.[1] ?? 'Tạm khóa'}</option>
                         </select>
+                      ) : f.type === 'time' ? (
+                        <TimeField name={f.key} defaultValue={editing[f.key] ?? undefined} />
                       ) : f.type === 'select' ? (
                         <select name={f.key} defaultValue={editing[f.key] ?? f.options?.[0][0]}>
                           {f.options?.map(([value, label]) => (

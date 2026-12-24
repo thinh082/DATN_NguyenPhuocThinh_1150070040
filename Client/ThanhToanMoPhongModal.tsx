@@ -176,7 +176,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
                 onPress={() => xuLyKetQua('ThanhCong')}
               >
                 <Icon name="checkmark-circle-outline" color={Colors.white} size={18} />
-                <Text style={styles.btnText}>Thanh toán mô phỏng</Text>
+                <Text style={styles.btnText}>Thanh toán</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

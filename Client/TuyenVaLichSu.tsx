@@ -91,7 +91,7 @@ export function LichSuChuyen() {
           <Text style={styles.badge}>{item.maTuyen}</Text>
           <View style={{ flex: 1 }}>
             <Text style={styles.routeTitle}>{item.tenTuyen}</Text>
-            <Text style={styles.sub}>Xe {item.bienSo} · {item.maLoaiVe === 'VeThang' ? 'Vé tháng' : 'Vé lượt'}</Text>
+            <Text style={styles.sub}>Xe {item.bienSo} · {item.maLoaiVe === 'VeThang' ? 'Vé tháng' : item.maLoaiVe === 'TheMienPhi' ? 'Thẻ miễn phí' : 'Vé lượt'}</Text>
           </View>
         </View>
         <View style={styles.historyMeta}>

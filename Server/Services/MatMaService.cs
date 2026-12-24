@@ -34,14 +34,14 @@ public class MatMaService : IMatMaService
         return key;
     }
 
-    public (byte[] duLieuDaKy, byte[] chuKy) KySoDuLieu(string thongTinVe, ECDsa ecdsaPrivate)
+    public (byte[] duLieuDaKy, byte[] chuKy) KySoDuLieu(string thongTinVe, ECDsa ecdsaPrivate) // ECDSA Ký vé
     {
         var duLieuBytes = Encoding.UTF8.GetBytes(thongTinVe);
         var chuKyBytes = ecdsaPrivate.SignData(duLieuBytes, HashAlgorithmName.SHA256);
         return (duLieuBytes, chuKyBytes);
     }
 
-    public bool XacThucChuKy(byte[] duLieu, byte[] chuKy, string publicKeyPem)
+    public bool XacThucChuKy(byte[] duLieu, byte[] chuKy, string publicKeyPem) // kiểm tra chữ ký ECDSA
     {
         try
         {
@@ -62,7 +62,7 @@ public class MatMaService : IMatMaService
         return biMat;
     }
 
-    public byte[] PhaiSinhBiMatTotp(Guid maVe, byte[]? salt = null, byte[]? khoaGoc = null)
+    public byte[] PhaiSinhBiMatTotp(Guid maVe, byte[]? salt = null, byte[]? khoaGoc = null) // bí mật TOTP riêng cho từng vé nè
     {
         var ikm = khoaGoc;
         if (ikm is null)
@@ -82,7 +82,7 @@ public class MatMaService : IMatMaService
         return HKDF.DeriveKey(HashAlgorithmName.SHA256, ikm, 32, saltBytes, info);
     }
 
-    public long TinhBuocThoiGian(DateTime thoiDiem, int chuKyGiay = 30)
+    public long TinhBuocThoiGian(DateTime thoiDiem, int chuKyGiay = 30) // tính số bước 30 giây
     {
         var unixTimestamp = new DateTimeOffset(thoiDiem.ToUniversalTime()).ToUnixTimeSeconds();
         return unixTimestamp / chuKyGiay;
@@ -94,7 +94,7 @@ public class MatMaService : IMatMaService
         return (int)(chuKyGiay - (unixTimestamp % chuKyGiay));
     }
 
-    public string TinhMaTotp(byte[] biMat, DateTime thoiDiem, int chuKyGiay = 30, int soChuSo = 8)
+    public string TinhMaTotp(byte[] biMat, DateTime thoiDiem, int chuKyGiay = 30, int soChuSo = 8) // sinh 8 số
     {
         var buoc = TinhBuocThoiGian(thoiDiem, chuKyGiay);
         var buocBytes = BitConverter.GetBytes(buoc);
@@ -117,7 +117,7 @@ public class MatMaService : IMatMaService
         return otp.ToString().PadLeft(soChuSo, '0');
     }
 
-    public bool XacThucMaTotp(byte[] biMat, string maTotp, DateTime thoiDiem, int chuKyGiay = 30, int soChuSo = 8, int dungSai = 1)
+    public bool XacThucMaTotp(byte[] biMat, string maTotp, DateTime thoiDiem, int chuKyGiay = 30, int soChuSo = 8, int dungSai = 1) // kiểm tra khoảng trước và sau 30s
     {
         var buocGoc = TinhBuocThoiGian(thoiDiem, chuKyGiay);
 
@@ -151,7 +151,7 @@ public class MatMaService : IMatMaService
         return false;
     }
 
-    public byte[] MaHoaAes(byte[] duLieuGoc, byte[]? khoa = null)
+    public byte[] MaHoaAes(byte[] duLieuGoc, byte[]? khoa = null) // mã hóa bằng thuật toán AES-256-GCM
     {
         var nonce = RandomNumberGenerator.GetBytes(12);
         var ciphertext = new byte[duLieuGoc.Length];

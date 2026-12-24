@@ -154,12 +154,12 @@ export default function HoSoHanhKhach() {
             </View>
           )}
           <InputField
-            label="Hoặc nhập URL minh chứng (HTTP/HTTPS)"
+            label="Hoặc nhập URL minh chứng"
             icon="link-outline"
             value={selectedFileName ? '' : proof}
             onChangeText={(txt) => { setProof(txt); setSelectedFileName(''); }}
             autoCapitalize="none"
-            placeholder="https://..."
+            placeholder="Dán đường dẫn minh chứng"
           />
           <TouchableOpacity accessibilityRole="button" style={formStyles.button} disabled={busy || uploading} onPress={submit}>
             <Text style={formStyles.buttonText}>Gửi hồ sơ</Text>
