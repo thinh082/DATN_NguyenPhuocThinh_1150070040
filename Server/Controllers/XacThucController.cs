@@ -20,6 +20,7 @@ public class XacThucController : ControllerBase
         _veService = veService;
     }
 
+    // T1.05 [API] Đăng nhập
     [HttpPost("dang-nhap")]
     public async Task<IActionResult> dangNhap([FromBody] DangNhapDto thongTin)
     {
@@ -49,6 +50,7 @@ public class XacThucController : ControllerBase
         }
     }
 
+    // T1.02 [API] Nhận yêu cầu đăng ký
     [HttpPost("dang-ky")]
     public async Task<IActionResult> dangKy([FromBody] DangKyDto thongTin)
     {
@@ -108,6 +110,7 @@ public class XacThucController : ControllerBase
     [Authorize]
     public async Task<IActionResult> layPhuongXa([FromQuery] int maTinhThanh) => Ok(KetQuaPhanHoi.ThanhCong(await _xacThucService.layPhuongXa(maTinhThanh)));
 
+    // T1.12 [API] Xác thực xong thì cấp thẻ miễn phí (sang T3)
     [HttpPost("xac-thuc-dinh-danh")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> xacThucDinhDanh([FromBody] XacThucDinhDanhDto dto)
@@ -128,6 +131,7 @@ public class XacThucController : ControllerBase
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> layHoSoCuaToi() => Ok(KetQuaPhanHoi.ThanhCong(await _xacThucService.layHoSoCuaToi(int.Parse(User.FindFirst("id")!.Value))));
 
+    // T2.03 [API] Nhận hồ sơ
     [HttpPost("nop-ho-so-uu-tien")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> nopHoSoUuTien([FromBody] HoSoUuTienDto hoSo)
@@ -174,6 +178,7 @@ public class XacThucController : ControllerBase
         }
     }
 
+    // T2.06 [API] Admin duyệt / từ chối
     [HttpPost("duyet-ho-so-uu-tien")]
     [Authorize(Roles = "QuanTriVien")]
     public async Task<IActionResult> duyetHoSoUuTien([FromBody] JsonElement duLieu)

@@ -89,6 +89,7 @@ export function HuyVeModal({ ve, onClose, onSuccess }: { ve: VeDienTu; onClose: 
     setXacNhan(true);
   }
 
+  // T5.01 [App] Gửi yêu cầu hủy vé
   async function gui() {
     if (!coTheHuy || guiRef.current) return;
     guiRef.current = true;

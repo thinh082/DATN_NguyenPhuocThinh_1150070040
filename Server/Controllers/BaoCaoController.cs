@@ -17,6 +17,7 @@ public class BaoCaoController : ControllerBase
         _baoCaoService = baoCaoService;
     }
 
+    // T16.04 [API] Trả lượt đi theo tuyến
     [HttpGet("luot-di-theo-tuyen")]
     public async Task<IActionResult> layLuotDiTheoTuyen([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay)
     {
@@ -34,6 +35,7 @@ public class BaoCaoController : ControllerBase
         }
     }
 
+    // T16.06 [API] Trả thống kê theo nhóm đối tượng
     [HttpGet("theo-nhom-doi-tuong")]
     public async Task<IActionResult> layThongKeTheoNhom([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay)
     {
@@ -51,6 +53,7 @@ public class BaoCaoController : ControllerBase
         }
     }
 
+    // T16.08 [API] Trả doanh thu
     [HttpGet("doanh-thu")]
     public async Task<IActionResult> layThongKeDoanhThu([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay)
     {

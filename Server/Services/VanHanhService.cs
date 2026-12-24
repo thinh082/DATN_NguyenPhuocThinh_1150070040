@@ -30,6 +30,8 @@ public class VanHanhService : IVanHanhService
         _cache = cache;
     }
 
+    // Xử lý Tra cứu tuyến
+    // T10.03 [Service] Lấy danh sách tuyến theo bộ lọc
     public async Task<dynamic> layDanhSachTuyenXe(string? loc = null)
     {
         var danhSach = await LayTatCaTuyen();
@@ -79,6 +81,7 @@ public class VanHanhService : IVanHanhService
         return danhSach;
     }
 
+    // T10.06 [Service] Lấy chi tiết tuyến, lộ trình, trạm
     public async Task<dynamic> layChiTietTuyenXe(int id)
     {
         var tuyen = await _context.TuyenXes
@@ -130,6 +133,8 @@ public class VanHanhService : IVanHanhService
         };
     }
 
+    // Xử lý Lưu tuyến xe
+    // T14.03 [Service] Lưu tuyến xe
     public async Task<dynamic> luuTuyenXe(TuyenXeDto thongTin)
     {
         TimeOnly.TryParse(thongTin.gioBatDau, out var gioBatDau);
@@ -207,6 +212,8 @@ public class VanHanhService : IVanHanhService
         return await _context.TramDungs.AsNoTracking().ToListAsync();
     }
 
+    // Xử lý Lưu trạm dừng
+    // T14.06 [Service] Lưu trạm dừng
     public async Task<dynamic> luuTramDung(TramDungDto thongTin)
     {
         if (thongTin.id == 0)
@@ -255,6 +262,8 @@ public class VanHanhService : IVanHanhService
         return await _context.XeBuyts.AsNoTracking().ToListAsync();
     }
 
+    // Xử lý Lưu xe buýt
+    // T14.13 [Service] Lưu xe buýt
     public async Task<dynamic> luuXeBuyt(XeBuytDto thongTin)
     {
         if (thongTin.id == 0)
@@ -285,6 +294,8 @@ public class VanHanhService : IVanHanhService
         }
     }
 
+    // Xử lý Quét QR dán xe
+    // T9.03 [Service] Tìm xe, chuyến đang chạy theo mã QR
     public async Task<dynamic> layThongTinQrDanXe(Guid maQrTinh)
     {
         var xe = await _context.XeBuyts
@@ -333,6 +344,7 @@ public class VanHanhService : IVanHanhService
         };
     }
 
+    // T6.03 [Service] Tạo PhienSoatVe
     public async Task<dynamic> batDauPhienSoatVe(BatDauPhienDto thongTin)
     {
         var thietBi = await _context.ThietBiSoatVes.FindAsync(thongTin.thietBiId);
@@ -371,6 +383,8 @@ public class VanHanhService : IVanHanhService
         };
     }
 
+    // Xử lý Kết thúc phiên soát vé
+    // T6.13 [Service] Đóng phiên soát vé
     public async Task<dynamic> ketThucPhienSoatVe(Guid phienId)
     {
         var phien = await _context.PhienSoatVes.FirstOrDefaultAsync(x => x.id == phienId);

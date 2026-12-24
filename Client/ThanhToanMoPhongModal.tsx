@@ -71,6 +71,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
 
     if (!donHang) return null;
 
+    // T4.07 [App] Mở trang VNPAY
     const moVnPay = async () => {
       try {
         setDangXuLy(true);
@@ -88,6 +89,7 @@ export default function ThanhToanMoPhongModal({ visible, donHang, onClose, onSuc
       }
     };
 
+    // T4.04 [App] Thanh toán mô phỏng
     const xuLyKetQua = async (ketQua: 'ThanhCong' | 'ThatBai' | 'Huy') => {
       try {
         setDangXuLy(true);

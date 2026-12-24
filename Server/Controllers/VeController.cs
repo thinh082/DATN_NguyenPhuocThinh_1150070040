@@ -48,6 +48,7 @@ public class VeController : ControllerBase
     }
 
     [Authorize(Roles = "HanhKhach")]
+    // T5.02 [API] Hủy vé
     [HttpPost("huy-ve")]
     public async Task<IActionResult> HuyVe([FromBody] HuyVeDto dto)
     {
@@ -69,6 +70,7 @@ public class VeController : ControllerBase
         return Ok(KetQuaPhanHoi.ThanhCong(result));
     }
 
+    // T8.02 [API] Trả các mốc chặng của tuyến
     [HttpGet("moc-chang")]
     public async Task<IActionResult> layMocChang([FromQuery] int tuyenXeId)
     {
@@ -81,6 +83,7 @@ public class VeController : ControllerBase
         catch (Exception ex) { return Ok(KetQuaPhanHoi.LoiHeThong(ex)); }
     }
 
+    // T8.05 [API] Nhận trạm lên, trạm xuống để tính giá
     [HttpGet("gia-chang")]
     public async Task<IActionResult> tinhGiaChang([FromQuery] int giaVeId, [FromQuery] int loTrinhId, [FromQuery] short tuThuTu, [FromQuery] short denThuTu)
     {
@@ -93,6 +96,7 @@ public class VeController : ControllerBase
         catch (Exception ex) { return Ok(KetQuaPhanHoi.LoiHeThong(ex)); }
     }
 
+        // T3.02 [API] Lấy hoặc cấp thẻ
         [HttpGet("the-mien-phi")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> layTheMienPhi()
@@ -107,6 +111,7 @@ public class VeController : ControllerBase
         catch (Exception ex) { return Ok(KetQuaPhanHoi.LoiHeThong(ex)); }
     }
 
+    // T4.02 [API] Tạo đơn hàng
     [HttpPost("tao-don-hang")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> taoDonHang([FromBody] TaoDonHangDto thongTin)
@@ -135,6 +140,7 @@ public class VeController : ControllerBase
         }
     }
 
+    // T4.05 [API] Thanh toán mô phỏng
     [HttpPost("thanh-toan-gia-lap")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> thanhToanGiaLap([FromBody] ThanhToanGiaLapDto thongTin)
@@ -207,6 +213,7 @@ public class VeController : ControllerBase
         }
     }
 
+    // T10.08 [API] Trả lịch sử lượt đi của người dùng
     [HttpGet("lich-su-luot-di")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> lichSuLuotDi()
@@ -237,6 +244,7 @@ public class VeController : ControllerBase
         }
     }
 
+    // T12.02 [API] Nhận yêu cầu khóa vé
     [HttpPost("khoa-ve")]
     [Authorize(Roles = "NhanVienSoatVe,QuanTriVien")]
     public async Task<IActionResult> khoaVe([FromBody] KhoaVeDto thongTin)

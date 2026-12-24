@@ -45,6 +45,7 @@ public partial class VeService : IVeService
     private static bool cungChang(ChiTietDonHang chiTiet, TaoDonHangDto thongTin) =>
         chiTiet.loTrinhId == thongTin.loTrinhId && chiTiet.tuThuTu == thongTin.tuThuTu && chiTiet.denThuTu == thongTin.denThuTu;
 
+    // T8.03 [Service] Lấy mốc chặng theo lộ trình
     public async Task<dynamic> layMocChang(int tuyenXeId)
     {
         var now = DateTime.UtcNow;
@@ -65,6 +66,8 @@ public partial class VeService : IVeService
         return new { tuyen, loTrinhs, mucGia };
     }
 
+    // Xử lý Tính giá chặng
+    // T8.06 [Service] Tính giá chặng theo vùng
     public async Task<GiaChangDto> tinhGiaChang(int giaVeId, int loTrinhId, short tuThuTu, short denThuTu)
     {
         var giaVe = await _context.GiaVes.AsNoTracking().FirstOrDefaultAsync(x => x.id == giaVeId && x.trangThai)
@@ -117,6 +120,8 @@ public partial class VeService : IVeService
         };
     }
 
+    // Xử lý Lịch sử lượt đi
+    // T10.09 [Service] Lấy lịch sử lượt đi
     public async Task<dynamic> layLichSuLuotDi(int nguoiDungId)
     {
         var rows = await _context.LuotDis.AsNoTracking()
@@ -190,6 +195,7 @@ public partial class VeService : IVeService
         return danhSach;
     }
 
+    // T4.03 [Service] Tính giá, lưu DonHang (đơn 0 đồng thì phát hành luôn: HT.01)
     public async Task<dynamic> taoDonHang(TaoDonHangDto thongTin)
     {
         if (thongTin.soLuong < 1 || thongTin.soLuong > 10)
@@ -369,6 +375,7 @@ public partial class VeService : IVeService
         };
     }
 
+    // T4.06 [Service] Thành công thì phát hành vé (HT.01)
     public async Task<dynamic> thanhToanGiaLap(int userId, ThanhToanGiaLapDto thongTin)
     {
         if (thongTin.requestId == Guid.Empty)
@@ -548,6 +555,7 @@ public partial class VeService : IVeService
         return await thanhToanGiaLap(0, giaLapDto);
     }
 
+    // HT.01 Phát hành và ký vé | dùng cho 3, 4
     public async Task<dynamic> phatHanhVe(long donHangId)
     {
         var donHang = await _context.DonHangs
@@ -581,6 +589,7 @@ public partial class VeService : IVeService
                     ? chiTiet.giaVe.hieuLucDen ?? DateTime.UtcNow.AddDays(30)
                     : laVeThang ? DateTime.UtcNow.AddDays(30) : DateTime.UtcNow.AddHours(24);
 
+                // Xử lý Ký số vé
                 var thongTinKy = JsonSerializer.Serialize(new
                 {
                     v = 1,
@@ -632,6 +641,8 @@ public partial class VeService : IVeService
         return new { soLuongVeDaCap = danhSachVe.Count };
     }
 
+    // Xử lý Cấp thẻ miễn phí
+    // T3.03 [Service] Kiểm tra đã xác thực, chống cấp trùng
     public async Task<dynamic> layHoacCapTheMienPhi(int nguoiDungId)
     {
         var nguoiDung = await _context.NguoiDungs.FindAsync(nguoiDungId) ?? throw new KeyNotFoundException("Không tìm thấy thông tin người dùng.");
@@ -673,6 +684,7 @@ public partial class VeService : IVeService
         return danhSach.First(x => x.maLoaiVe == ChinhSachTuyen.TheMienPhi);
     }
 
+    // HT.06 Trả ví vé (bí mật TOTP, chữ ký) | dùng cho 3, 4
     public async Task<dynamic> layDanhSachVeNguoiDung(int nguoiDungId)
     {
         var now = DateTime.UtcNow;
@@ -762,6 +774,8 @@ public partial class VeService : IVeService
         };
     }
 
+    // Xử lý Khóa vé
+    // T12.03 [Service] Đổi trạng thái vé sang tạm khóa / thu hồi
     public async Task<dynamic> khoaVe(KhoaVeDto thongTin)
     {
         var ve = await _context.Ves.FirstOrDefaultAsync(x => x.maVe == thongTin.maVe);

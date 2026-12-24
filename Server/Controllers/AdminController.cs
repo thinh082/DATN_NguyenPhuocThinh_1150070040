@@ -45,6 +45,7 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
     // 1. DASHBOARD & BÁO CÁO TỔNG HỢP
     // ==========================================
 
+    // T16.02 [API] Trả số liệu tổng quan
     [HttpGet("tong-quan")]
     public async Task<IActionResult> TongQuan([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay)
     {
@@ -64,6 +65,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         }));
     }
 
+    // Xử lý Báo cáo tổng hợp
+    // T16.03 [API] Trả báo cáo tổng hợp theo ngày, tuyến
     [HttpGet("bao-cao-tong-hop")]
     public async Task<IActionResult> BaoCaoTongHop([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay, [FromQuery] int? tuyenXeId)
     {
@@ -172,6 +175,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record TaoLoTrinhDto(int tuyenXeId, string chieu, string tenLoTrinh, DateTime hieuLucTu, DateTime? hieuLucDen, List<int> danhSachTramId);
 
+    // Xử lý Tạo lộ trình
+    // T14.09 [API] Tạo lộ trình
     [HttpPost("lo-trinh")]
     public async Task<IActionResult> TaoLoTrinh([FromBody] TaoLoTrinhDto dto)
     {
@@ -254,6 +259,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         }
     }
 
+    // Xử lý Sửa lộ trình
+    // T14.10 [API] Sửa lộ trình
     [HttpPut("lo-trinh/{id:int}")]
     public async Task<IActionResult> CapNhatLoTrinh(int id, [FromBody] TaoLoTrinhDto dto)
     {
@@ -342,6 +349,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record ChuyenDto(int loTrinhId, int xeBuytId, DateTime gioKhoiHanhDuKien, DateTime gioKetThucDuKien);
 
+    // Xử lý Tạo chuyến xe
+    // T14.16 [API] Tạo chuyến xe
     [HttpPost("chuyen-xe")]
     public async Task<IActionResult> TaoChuyen([FromBody] ChuyenDto dto)
     {
@@ -357,6 +366,7 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         return Ok(KetQuaPhanHoi.ThanhCong(new { trip.id }));
     }
 
+    // T14.17 [API] Sửa chuyến xe
     [HttpPut("chuyen-xe/{id:long}")]
     public async Task<IActionResult> SuaChuyen(long id, [FromBody] ChuyenDto dto)
     {
@@ -392,6 +402,7 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record TrangThaiChuyenDto(string trangThai);
 
+    // T14.18 [API] Đổi trạng thái chuyến (chạy, hoàn thành, hủy)
     [HttpPost("chuyen-xe/{id:long}/trang-thai")]
     public async Task<IActionResult> TrangThaiChuyen(long id, [FromBody] TrangThaiChuyenDto dto)
     {
@@ -408,6 +419,7 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         return Ok(KetQuaPhanHoi.ThanhCong());
     }
 
+    // T14.19 [API] Khởi tạo chuyến cho ngày mới
     [HttpPost("chuyen-xe/khoi-tao-ngay-moi")]
     public async Task<IActionResult> KhoiTaoChuyenNgayMoi()
     {
@@ -505,6 +517,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record LuuThietBiDto(int id, string tenThietBi, bool trangThai);
 
+    // Xử lý Thiết bị soát vé
+    // T15.11 [API] Lưu thiết bị soát vé
     [HttpPost("thiet-bi-soat-ve")]
     public async Task<IActionResult> LuuThietBiSoatVe([FromBody] LuuThietBiDto dto)
     {
@@ -571,6 +585,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record LuuNhomDoiTuongDto(int id, string maNhom, string tenNhom, bool canXacMinh, bool trangThai);
 
+    // Xử lý Nhóm đối tượng
+    // T15.09 [API] Lưu nhóm đối tượng
     [HttpPost("nhom-doi-tuong")]
     public async Task<IActionResult> LuuNhomDoiTuong([FromBody] LuuNhomDoiTuongDto dto)
     {
@@ -631,6 +647,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record GiaVeDto(int id, decimal giaGoc, decimal soTienMienGiam, decimal? phanTramHoan = null);
 
+    // Xử lý Lưu giá vé
+    // T15.02 [API] Lưu giá vé
     [HttpPost("gia-ve")]
     public async Task<IActionResult> CapNhatGiaVe([FromBody] GiaVeDto dto)
     {
@@ -671,6 +689,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record MoKhoaVeDto(string lyDo);
 
+    // Xử lý Mở khóa vé
+    // T12.05 [API] Quản trị mở khóa vé
     [HttpPost("ve/{maVe:guid}/mo-khoa")]
     public async Task<IActionResult> MoKhoaVe(Guid maVe, [FromBody] MoKhoaVeDto dto)
     {
@@ -706,6 +726,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
     // 5. NHẬT KÝ & CẢNH BÁO GIAN LẬN
     // ==========================================
 
+    // Xử lý Nhật ký quét
+    // T13.02 [API] Trả nhật ký quét
     [HttpGet("nhat-ky")]
     public async Task<IActionResult> NhatKy([FromQuery] int? trang = null, [FromQuery] int? soLuong = null)
     {
@@ -725,6 +747,7 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
             .Select(x => new { x.id, x.maVeDocDuoc, x.cheDo, x.ketQuaTaiThietBi, x.maLyDo, x.thoiDiemQuet, thietBi = x.thietBiSoatVe.tenThietBi }).ToListAsync()));
     }
 
+    // T13.04 [API] Trả danh sách cảnh báo
     [HttpGet("canh-bao")]
     public async Task<IActionResult> CanhBao([FromQuery] int? trang = null, [FromQuery] int? soLuong = null)
     {
@@ -746,6 +769,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
 
     public record XuLyCanhBaoDto(string trangThai, string? ketLuan);
 
+    // Xử lý Cảnh báo gian lận
+    // T13.05 [API] Quản trị kết luận cảnh báo
     [HttpPost("canh-bao/{id:long}")]
     public async Task<IActionResult> XuLyCanhBao(long id, [FromBody] XuLyCanhBaoDto dto)
     {
@@ -797,6 +822,7 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         }
     }
 
+    // T16.11 [API] Xuất CSV
     [HttpGet("xuat-csv/{loai}")]
     public async Task<IActionResult> XuatCsv(string loai)
     {
@@ -806,6 +832,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
         return File(GenerateCsv(d.tieuDe, d.dong), "text/csv; charset=utf-8", $"smartbus_{d.ten}_{DateTime.UtcNow:yyyyMMdd}.csv");
     }
 
+    // Xử lý Xuất Excel
+    // T16.12 [API] Xuất Excel
     [HttpGet("xuat-excel/{loai}")]
     public async Task<IActionResult> XuatExcel(string loai)
     {

@@ -217,6 +217,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     }
   }
 
+  // T6.01 [App] Mở phiên soát vé
   async function prepare() {
     if (!db || !device || !trip) return;
     if (isOffline) {
@@ -249,6 +250,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     setMessage('Phiên soát vé cũ không còn trên máy chủ nên đã được đóng trên máy. Hãy mở phiên mới. Các lượt chưa đồng bộ vẫn được giữ.');
   }
 
+  // T6.04 [App] Tải gói kiểm tra
   async function refreshPackage() {
     if (!db || !pack) return;
     if (isOffline) {
@@ -270,6 +272,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     }
   }
 
+  // T6.08 [App] Camera đọc được QR
   async function onScan(data: string) {
     if (!db || lock.current) return;
     lock.current = true;
@@ -294,6 +297,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     }
   }
 
+  // T7.01 [App] Tự đồng bộ khi có mạng
   async function tuDongBo() {
     if (!db || isOffline || dangTuDongBo.current) return;
     dangTuDongBo.current = true;
@@ -318,6 +322,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     if (db && !isOffline) void tuDongBo();
   }, [db, isOffline]);
 
+  // T7.02 [App] Bấm nút Đồng bộ
   async function sync() {
     if (!db) return;
     try {
@@ -333,6 +338,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
     }
   }
 
+  // T6.11 [App] Bấm Kết thúc phiên soát vé
   async function endSession() {
     if (!db || !pack) return;
     try {
@@ -353,6 +359,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   }
 
   // Tra cứu khẩn cấp (Online)
+  // T11.01 [App] Nhân viên bấm tra cứu khẩn cấp
   async function xuLyTraCuu() {
     if (isOffline) {
       showToast('Chức năng tra cứu khẩn cấp theo CCCD/SĐT yêu cầu kết nối mạng trực tuyến.', 'warning');
@@ -388,6 +395,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   }
 
   // Xác nhận lượt đi thủ công (Online)
+  // T11.04 [App] Bấm xác nhận thủ công
   async function xuLyXacNhan(maVe: string) {
     if (!pack) return;
     try {
@@ -420,6 +428,7 @@ export default function SoatVeScreen({ userId, onLogout, isOffline: phienNgoaiTu
   }
 
   // Khóa vé nghi ngờ
+  // T12.01 [App] Nhân viên khóa vé nghi ngờ
   async function xuLyKhoaVe() {
     if (!ticketToLock || !lockReason.trim()) {
       showToast('Vui lòng nhập lý do khóa vé nghi ngờ.', 'warning');

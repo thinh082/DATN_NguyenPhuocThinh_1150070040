@@ -16,6 +16,8 @@ public sealed class OfflineSyncService(SmartBusDbContext db, OfflineQrValidation
     private static readonly TimeSpan LechGioChoPhep = TimeSpan.FromMinutes(5);
     private static readonly HashSet<string> LyDoTuChoiTaiThietBi = ["DA_SU_DUNG", "GOI_HET_HAN", "KHONG_CO_DU_LIEU", "QR_KHONG_HOP_LE", "SAI_CHU_KY", "SAI_DU_LIEU", "SAI_TOTP", "SAI_TUYEN", "VE_BI_KHOA", "VE_HET_HAN", "SAI_PHAM_VI"];
 
+    // Xử lý Cảnh báo quét trùng
+    // T7.05 [Service] Chống gửi lặp, ghi NhatKyQuetVe, LuotDi, cảnh báo
     public async Task<OfflineSyncResult> XuLy(DongBoSuKienOfflineDto item, int userId)
     {
         if (item.maSuKien == Guid.Empty || item.goiId == Guid.Empty || item.qr.Length > 4096)

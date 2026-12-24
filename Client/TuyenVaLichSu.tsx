@@ -14,6 +14,7 @@ const locOptions: { value: number; label: string; loc: LocTuyen }[] = [
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
 
+// T10.01 [App] Màn hình tra cứu tuyến
 export function TraCuuTuyen() {
   const [routes, setRoutes] = useState<TuyenXe[]>([]);
   const [detail, setDetail] = useState<ChiTietTuyen | null>(null);
@@ -30,6 +31,7 @@ export function TraCuuTuyen() {
   }
   useEffect(() => { void load(); }, [loc]);
   const filtered = useMemo(() => routes.filter(x => normalize(`${x.maTuyen} ${x.tenTuyen}`).includes(normalize(query.trim()))), [routes, query]);
+  // T10.04 [App] Bấm vào một tuyến để xem chi tiết
   async function open(id: number) {
     setLastRouteId(id);
     try { setLoading(true); setError(''); const res = await layChiTietTuyenXe(id); if (res.statusCode !== 200) throw new Error(res.message); setDetail(res.data); }
@@ -71,6 +73,7 @@ function PolicyBadge({ route }: { route: TuyenXe }) {
   return <Text style={[styles.policy, route.mienPhi ? styles.policyFree : styles.policyPaid]}>{route.mienPhi ? 'Miễn phí · NQ 09/2026' : 'Tính phí'}</Text>;
 }
 
+// T10.07 [App] Màn hình lịch sử lượt đi
 export function LichSuChuyen() {
   const [history, setHistory] = useState<LuotDi[]>([]);
   const [loading, setLoading] = useState(true);

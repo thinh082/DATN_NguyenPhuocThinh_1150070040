@@ -4,6 +4,8 @@ import { generateSync } from 'otplib';
 
 const fail = maLyDo => ({ hopLe: false, maLyDo });
 
+// Xử lý Kiểm tra vé offline
+// T6.10 [App] 5 lớp: định dạng, vé, chữ ký, TOTP, đã dùng
 export function xacThucNgoaiTuyen(qr, goi, daQuet, now = Date.now()) {
   try {
     if (typeof qr !== 'string' || qr.length > 4096) return fail('QR_KHONG_HOP_LE');

@@ -5,6 +5,8 @@ import { GoiKiemTra, KetQuaOffline, LuotDaQuet, xacThucNgoaiTuyen } from './soat
 import apiClient from './api';
 import { tomTatThoiGian, TomTatThoiGian } from './thongKeThoiGian.mjs';
 
+// Xử lý Mở kho SQLCipher
+// T6.06 [App] Mở kho SQLCipher
 export async function moKho(userId: number) {
   const db = await SQLite.openDatabaseAsync(`smartbus_scan_${userId}.db`);
   if (!await db.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version')) {
@@ -31,6 +33,7 @@ export async function moKho(userId: number) {
   return db;
 }
 
+// T6.07 [App] Lưu gói vào kho
 export async function luuGoi(db: SQLite.SQLiteDatabase, goi: GoiKiemTra) {
   await db.runAsync('INSERT OR REPLACE INTO package (id,data) VALUES (1,?)', JSON.stringify(goi));
 }
@@ -40,6 +43,7 @@ export async function docGoi(db: SQLite.SQLiteDatabase): Promise<GoiKiemTra | nu
   return row ? JSON.parse(row.data) : null;
 }
 
+// T6.09 [App] Kiểm tra rồi lưu lượt quét (synced=0)
 export async function quetVaLuu(db: SQLite.SQLiteDatabase, qr: string): Promise<KetQuaOffline> {
   let result: KetQuaOffline = { hopLe: false, maLyDo: 'LOI_LUU_TRU' };
   const batDau = performance.now();
@@ -68,6 +72,8 @@ export async function quetVaLuu(db: SQLite.SQLiteDatabase, qr: string): Promise<
 
 type PendingEvent = { event_id: string; package_id: string | null; qr: string; scanned_at: string; accepted: number; reason: string };
 
+// Xử lý Đồng bộ
+// T7.03 [App] Gửi từng sự kiện chưa đồng bộ
 export async function dongBoNhatKy(db: SQLite.SQLiteDatabase): Promise<{ sent: number; legacy: number; rejected: number; warnings: number; pendingErrors: number }> {
   const events = await db.getAllAsync<PendingEvent>('SELECT event_id, package_id, qr, scanned_at, accepted, reason FROM events WHERE synced=0 ORDER BY rowid');
   let sent = 0, legacy = 0, rejected = 0, warnings = 0, pendingErrors = 0;

@@ -73,6 +73,7 @@ type Section = {
 };
 
 const sections: Record<Exclude<Page, 'overview'>, Section> = {
+  // T14.01 [Web Admin] Trang Tuyến xe
   routes: {
     title: 'Tuyến xe',
     desc: 'Quản lý mạng lưới tuyến xe buýt.',
@@ -108,6 +109,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       { key: 'trangThai', label: 'Trạng thái', type: 'boolean' },
     ],
   },
+  // T14.07 [Web Admin] Trang Lộ trình
   patterns: {
     title: 'Lộ trình tuyến',
     desc: 'Quản lý phiên bản lộ trình và thứ tự trạm dừng (1..N).',
@@ -124,6 +126,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['hieuLucDen', 'Hiệu lực đến'],
     ],
   },
+  // T14.04 [Web Admin] Trang Trạm dừng
   stops: {
     title: 'Trạm dừng',
     desc: 'Danh sách các điểm dừng trong mạng lưới.',
@@ -145,6 +148,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       { key: 'trangThai', label: 'Trạng thái', type: 'boolean' },
     ],
   },
+  // T14.11 [Web Admin] Trang Xe buýt
   vehicles: {
     title: 'Phương tiện',
     desc: 'Theo dõi phương tiện và mã QR cố định trên xe.',
@@ -163,6 +167,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       { key: 'trangThai', label: 'Trạng thái', type: 'boolean' },
     ],
   },
+  // T15.10 [Web Admin] Trang Thiết bị soát vé
   devices: {
     title: 'Thiết bị soát vé',
     desc: 'Khai báo và quản lý máy soát vé hiển thị trên ứng dụng nhân viên.',
@@ -181,6 +186,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       { key: 'trangThai', label: 'Trạng thái', type: 'boolean' },
     ],
   },
+  // T14.14 [Web Admin] Trang Chuyến xe
   trips: {
     title: 'Chuyến xe',
     desc: 'Theo dõi các chuyến dự kiến và đang hoạt động.',
@@ -195,6 +201,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['trangThai', 'Trạng thái'],
     ],
   },
+  // T15.01 [Web Admin] Trang Giá vé
   fares: {
     editOnly: true,
     save: '/api/Admin/gia-ve',
@@ -217,6 +224,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['phanTramHoan', '% hoàn khi hủy'],
     ],
   },
+  // T15.03 [Web Admin] Trang Tài khoản
   users: {
     title: 'Tài khoản',
     desc: 'Quản lý hành khách và nhân viên soát vé.',
@@ -248,6 +256,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       { key: 'trangThai', label: 'Trạng thái', type: 'boolean' },
     ],
   },
+  // T15.08 [Web Admin] Trang Nhóm đối tượng ưu tiên
   groups: {
     title: 'Nhóm đối tượng',
     desc: 'Thêm hoặc sửa nhóm ưu tiên. Nhóm đang hoạt động và yêu cầu xác minh sẽ hiện trong danh sách chọn trên ứng dụng hành khách.',
@@ -271,6 +280,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
   profiles: {
     title: 'Hồ sơ ưu tiên',
     desc: 'Xét duyệt hồ sơ hành khách đang chờ.',
+    // T2.05 [Web Admin] Danh sách hồ sơ chờ duyệt
     endpoint: '/api/XacThuc/danh-sach-ho-so-cho-duyet',
     icon: FileCheck2,
     columns: [
@@ -282,6 +292,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['duongDanMinhChung', 'Minh chứng'],
     ],
   },
+  // T12.04 [Web Admin] Trang Vé: nút Tạm khóa, Mở khóa
   tickets: {
     title: 'Vé điện tử',
     desc: 'Theo dõi vé đã phát hành và trạng thái sử dụng.',
@@ -317,6 +328,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
     icon: CircleDollarSign,
     columns: [],
   },
+  // T13.01 [Web Admin] Trang Nhật ký quét
   scans: {
     title: 'Nhật ký soát vé',
     desc: 'Theo dõi các sự kiện quét và đồng bộ.',
@@ -331,6 +343,7 @@ const sections: Record<Exclude<Page, 'overview'>, Section> = {
       ['maLyDo', 'Lý do'],
     ],
   },
+  // T13.03 [Web Admin] Trang Cảnh báo gian lận
   alerts: {
     title: 'Cảnh báo',
     desc: 'Theo dõi và xử lý các sự kiện cần đối soát.',
@@ -458,6 +471,7 @@ const human: Record<string, string> = {
   STALE_REVOCATION: 'Thu hồi sau khi tải gói',
 };
 
+// T16.10 [Web Admin] Bấm nút xuất CSV / Excel
 async function downloadCsv(loai: string, dinhDang: 'csv' | 'excel' = 'csv') {
   const nhan = dinhDang === 'excel' ? 'Excel' : 'CSV';
   try {
@@ -531,6 +545,7 @@ function downloadQrPng(bienSo: string) {
   img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgData)));
 }
 
+// T14.15 [Web Admin] Form tạo chuyến xe
 function NewTrip({ close, done }: { close: () => void; done: () => void }) {
   const [routes, setRoutes] = useState<Row[]>([]);
   const [vehicles, setVehicles] = useState<Row[]>([]);
@@ -624,6 +639,7 @@ function NewTrip({ close, done }: { close: () => void; done: () => void }) {
   );
 }
 
+// T14.08 [Web Admin] Form tạo / sửa lộ trình
 function NewPattern({ close, done, editId }: { close: () => void; done: () => void; editId?: number }) {
   const [tuyens, setTuyens] = useState<Row[]>([]);
   const [allStops, setAllStops] = useState<Row[]>([]);
@@ -1057,6 +1073,7 @@ function Login({ onLogin }: { onLogin: (name: string) => void }) {
   );
 }
 
+// T16.01 [Web Admin] Trang Tổng quan, biểu đồ
 function Dashboard({ go }: { go: (p: Page) => void }) {
   const [data, setData] = useState<Row | null>(null);
   const [routes, setRoutes] = useState<Row[]>([]);
@@ -1886,6 +1903,7 @@ type RefundDetail = RefundRow & {
   ghiChuXuLy: string | null;
 };
 
+// T5.04 [Web Admin] Xử lý yêu cầu hoàn tiền
 function RefundDetails({ id, close, done }: { id: number; close: () => void; done: () => void }) {
   const [detail, setDetail] = useState<RefundDetail | null>(null);
   const [error, setError] = useState('');

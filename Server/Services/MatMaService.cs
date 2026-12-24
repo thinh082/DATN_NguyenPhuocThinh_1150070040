@@ -34,6 +34,7 @@ public class MatMaService : IMatMaService
         return key;
     }
 
+    // HT.02 Ký ECDSA | dùng cho 3, 4
     public (byte[] duLieuDaKy, byte[] chuKy) KySoDuLieu(string thongTinVe, ECDsa ecdsaPrivate) // ECDSA Ký vé
     {
         var duLieuBytes = Encoding.UTF8.GetBytes(thongTinVe);
@@ -41,6 +42,7 @@ public class MatMaService : IMatMaService
         return (duLieuBytes, chuKyBytes);
     }
 
+    // HT.11 Máy chủ kiểm chữ ký | dùng cho 7
     public bool XacThucChuKy(byte[] duLieu, byte[] chuKy, string publicKeyPem) // kiểm tra chữ ký ECDSA
     {
         try
@@ -62,6 +64,8 @@ public class MatMaService : IMatMaService
         return biMat;
     }
 
+    // Xử lý Sinh bí mật TOTP
+    // HT.03 Sinh bí mật TOTP (HKDF) | dùng cho 3, 4
     public byte[] PhaiSinhBiMatTotp(Guid maVe, byte[]? salt = null, byte[]? khoaGoc = null) // bí mật TOTP riêng cho từng vé nè
     {
         var ikm = khoaGoc;
@@ -94,6 +98,7 @@ public class MatMaService : IMatMaService
         return (int)(chuKyGiay - (unixTimestamp % chuKyGiay));
     }
 
+    // HT.08 Tính mã TOTP ở máy chủ | dùng cho 3, 4, 7
     public string TinhMaTotp(byte[] biMat, DateTime thoiDiem, int chuKyGiay = 30, int soChuSo = 8) // sinh 8 số
     {
         var buoc = TinhBuocThoiGian(thoiDiem, chuKyGiay);
@@ -151,6 +156,7 @@ public class MatMaService : IMatMaService
         return false;
     }
 
+    // HT.04 Mã hóa AES-GCM | dùng cho 1, 3, 4, 5
     public byte[] MaHoaAes(byte[] duLieuGoc, byte[]? khoa = null) // mã hóa bằng thuật toán AES-256-GCM
     {
         var nonce = RandomNumberGenerator.GetBytes(12);
@@ -161,6 +167,7 @@ public class MatMaService : IMatMaService
         return nonce.Concat(tag).Concat(ciphertext).ToArray();
     }
 
+    // HT.05 Giải mã AES-GCM | dùng cho 1, 3, 4, 5, 6, 7
     public byte[] GiaiMaAes(byte[] duLieuMaHoa, byte[]? khoa = null)
     {
         if (duLieuMaHoa.Length < 28) throw new CryptographicException("Du lieu AES-GCM khong hop le.");
@@ -182,6 +189,7 @@ public class MatMaService : IMatMaService
         return Encoding.UTF8.GetString(GiaiMaAes(duLieuMaHoa, khoa));
     }
 
+    // HT.10 Băm HMAC để tra cứu | dùng cho 1, 6
     public byte[] BamTraCuu(string giaTri, string nguCanh = "smartbus:lookup:cccd:v1", byte[]? khoa = null)
     {
         var chuanHoa = giaTri.Trim();

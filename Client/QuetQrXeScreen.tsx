@@ -55,6 +55,7 @@ export default function QuetQrXeScreen({ onBack, onXeNhanDien }: Props) {
     );
   }
 
+  // T9.01 [App] Camera đọc QR dán trên xe
   const handleBarcodeScanned = async ({ data }: { data: string }) => {
     if (isLocked.current || dangXuLy) return;
     const cleanData = data?.trim();

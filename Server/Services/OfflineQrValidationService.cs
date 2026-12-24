@@ -6,6 +6,7 @@ public record OfflineQrResult(bool Valid, string Reason, long? TimeStep = null);
 
 public sealed class OfflineQrValidationService(IMatMaService crypto)
 {
+    // T7.06 [Service] Máy chủ kiểm lại QR
     public OfflineQrResult Check(Ve ticket, string qr, DateTime scannedAt, int routeId)
     {
         if (qr.Length > 4096) return new(false, "QR_KHONG_HOP_LE");

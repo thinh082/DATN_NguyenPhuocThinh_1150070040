@@ -56,6 +56,7 @@ public sealed class VnPayService(SmartBusDbContext db, IVeService veService, ICa
 
     private static string GioVietNam(DateTime utc) => utc.AddHours(7).ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
 
+    // T4.09 [Service] Ký link bằng HMAC-SHA512
     public async Task<(string url, Guid maYeuCau, DateTime hetHanLuc)> TaoUrlThanhToanAsync(int nguoiDungId, long donHangId, string ip, DateTime nowUtc)
     {
         var cfg = await cauHinh.LayAsync();
@@ -102,6 +103,8 @@ public sealed class VnPayService(SmartBusDbContext db, IVeService veService, ICa
     }
 
     // IPN: may chu VNPAY goi sang. Day la nguon su that duy nhat de ghi nhan ket qua va phat hanh ve.
+    // Xử lý Thanh toán VNPAY
+    // T4.11 [Service] Kiểm chữ ký, số tiền rồi phát hành vé (HT.01)
     public async Task<KetQuaIpn> XuLyIpnAsync(IReadOnlyDictionary<string, string> thamSo, DateTime nowUtc)
     {
         var cfg = await cauHinh.LayAsync();

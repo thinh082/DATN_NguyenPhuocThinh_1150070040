@@ -7,6 +7,8 @@ import { VeDienTu } from './veService';
 const indexKey = (userId: number) => `smartbus_wallet_${userId}`;
 const ticketKey = (userId: number, id: string) => `smartbus_ticket_${userId}_${id}`;
 
+// Xử lý Tạo mã QR
+// HT.07 Ví tạo chuỗi QR | dùng cho 3, 4
 export function taoQrOffline(ve: VeDienTu, now: number = Date.now()): string {
   const token = generateSync({ secret: toByteArray(ve.biMatTotp), algorithm: 'sha256', digits: 8, period: 30, epoch: Math.floor(now / 1000) });
   return `SMARTBUS:v1:${ve.maVe}:${token}:${ve.chuKyBase64}`;

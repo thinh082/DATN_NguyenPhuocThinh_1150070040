@@ -19,6 +19,7 @@ public class BaoCaoService : IBaoCaoService
         _context = context;
     }
 
+    // T16.05 [Service] Thống kê lượt đi theo tuyến
     public async Task<dynamic> thongKeLuotDiTheoTuyen(DateTime tuNgay, DateTime denNgay)
     {
         var luotDis = await _context.LuotDis
@@ -47,6 +48,7 @@ public class BaoCaoService : IBaoCaoService
         return ketQua;
     }
 
+    // T16.07 [Service] Thống kê theo nhóm đối tượng
     public async Task<dynamic> thongKeTheoNhomDoiTuong(DateTime tuNgay, DateTime denNgay)
     {
         var luotDis = await _context.LuotDis
@@ -78,6 +80,8 @@ public class BaoCaoService : IBaoCaoService
         };
     }
 
+    // Xử lý Thống kê doanh thu
+    // T16.09 [Service] Thống kê doanh thu
     public async Task<dynamic> thongKeDoanhThu(DateTime tuNgay, DateTime denNgay)
     {
         var donHangs = await _context.DonHangs

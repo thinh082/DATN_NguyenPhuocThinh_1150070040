@@ -50,6 +50,8 @@ public class XacThucService : IXacThucService
     private string? GiaiMaCccd(byte[]? cccdMaHoa, string? cccdCu) =>
         cccdMaHoa != null ? _matMaService.GiaiMaChuoiAes(cccdMaHoa) : cccdCu;
 
+    // Xử lý Mã hóa CCCD
+    // HT.09 Mã hóa và băm CCCD | dùng cho 1
     private void GanCccd(NguoiDung user, string? cccd)
     {
         user.cccd = null;
@@ -66,6 +68,8 @@ public class XacThucService : IXacThucService
         }
     }
 
+    // Xử lý Đăng nhập
+    // T1.06 [Service] Kiểm tra mật khẩu, trả JWT
     public async Task<dynamic> dangNhap(DangNhapDto thongTin)
     {
         var taiKhoan = thongTin.taiKhoan.Trim();
@@ -117,6 +121,8 @@ public class XacThucService : IXacThucService
         };
     }
 
+    // Xử lý Đăng ký
+    // T1.03 [Service] Tạo tài khoản, băm mật khẩu, lưu CCCD (HT.09)
     public async Task<dynamic> dangKy(DangKyDto thongTin)
     {
         var email = string.IsNullOrWhiteSpace(thongTin.email) ? null : thongTin.email.Trim();
@@ -256,6 +262,7 @@ public class XacThucService : IXacThucService
         return dir;
     }
 
+    // T1.10 [Service] Lưu tệp minh chứng
     public async Task<TepMinhChungDto> taiLenMinhChung(int nguoiDungId, Microsoft.AspNetCore.Http.IFormFile file)
     {
         if (file == null || file.Length == 0)
@@ -385,6 +392,7 @@ public class XacThucService : IXacThucService
         return (File.OpenRead(fullPath), tep.loaiFile, tep.tenFileGoc);
     }
 
+    // T2.04 [Service] Lưu HoSoUuTien chờ duyệt
     public async Task<dynamic> nopHoSoUuTien(HoSoUuTienDto hoSo)
     {
         var nguoiDung = await _context.NguoiDungs.FindAsync(hoSo.nguoiDungId);
@@ -459,6 +467,8 @@ public class XacThucService : IXacThucService
 
     private static readonly string[] PhuongThucXacThucHopLe = ["CCCD", "VNeID", "NganHang", "ViDienTu"];
 
+    // Xử lý Xác thực định danh
+    // T1.13 [Service] Ghi phuongThucXacThuc, ngayXacThuc
     public async Task<dynamic> xacThucDinhDanh(int userId, XacThucDinhDanhDto dto)
     {
         var user = await _context.NguoiDungs.FindAsync(userId) ?? throw new ArgumentException("Không tìm thấy tài khoản.");
@@ -494,6 +504,7 @@ public class XacThucService : IXacThucService
         if (cccd != null && (cccd.Length != 12 || !cccd.All(char.IsAsciiDigit))) throw new ArgumentException("CCCD phải gồm 12 chữ số.");
     }
 
+    // T1.08 [Service] Cập nhật hồ sơ, mã hóa CCCD (HT.09)
     public async Task<dynamic> capNhatThongTin(int userId, CapNhatCaNhanDto dto)
     {
         var user = await _context.NguoiDungs.FindAsync(userId) ?? throw new ArgumentException("Không tìm thấy tài khoản.");
@@ -525,6 +536,8 @@ public class XacThucService : IXacThucService
     public async Task<dynamic> layNhomUuTien() => await _context.NhomDoiTuongs.AsNoTracking().Where(x => x.trangThai && x.canXacMinh)
         .Select(x => new { x.id, x.tenNhom }).ToListAsync();
 
+    // Xử lý Duyệt hồ sơ ưu tiên
+    // T2.07 [Service] Ghi kết quả duyệt
     public async Task<dynamic> duyetHoSoUuTien(int hoSoId, bool chapNhan, int nguoiDuyetId, string? lyDo)
     {
         var hoSo = await _context.HoSoUuTiens.FirstOrDefaultAsync(x => x.id == hoSoId);

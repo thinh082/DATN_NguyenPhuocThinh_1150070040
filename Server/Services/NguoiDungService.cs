@@ -117,6 +117,7 @@ public class NguoiDungService : INguoiDungService
         };
     }
 
+    // T15.05 [Service] Lưu tài khoản
     public async Task<dynamic> luuNguoiDung(NguoiDungDto thongTin)
     {
         if (thongTin.id == 0)
@@ -168,6 +169,8 @@ public class NguoiDungService : INguoiDungService
         }
     }
 
+    // Xử lý Khóa tài khoản
+    // T15.07 [Service] Khóa / mở tài khoản
     public async Task<dynamic> capNhatTrangThai(int id, bool trangThai)
     {
         var tonTai = await _context.NguoiDungs.FirstOrDefaultAsync(x => x.id == id);

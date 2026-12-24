@@ -51,6 +51,7 @@ public class NguoiDungController : ControllerBase
         }
     }
 
+    // T15.04 [API] Nhận thông tin tài khoản cần lưu
     [HttpPost("luu-nguoi-dung")]
     public async Task<IActionResult> luuNguoiDung([FromBody] NguoiDungDto thongTin)
     {
@@ -75,6 +76,7 @@ public class NguoiDungController : ControllerBase
         }
     }
 
+    // T15.06 [API] Nhận yêu cầu khóa / mở tài khoản
     [HttpPost("khoa-tai-khoan")]
     public async Task<IActionResult> khoaTaiKhoan([FromBody] dynamic duLieu)
     {

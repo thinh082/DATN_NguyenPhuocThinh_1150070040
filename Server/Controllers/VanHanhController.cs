@@ -21,6 +21,7 @@ public class VanHanhController : ControllerBase
         _db = db;
     }
 
+    // T10.02 [API] Trả danh sách tuyến
     [HttpGet("danh-sach-tuyen")]
     public async Task<IActionResult> layDanhSachTuyenXe([FromQuery] string? loc = null)
     {
@@ -35,6 +36,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T10.05 [API] Trả chi tiết tuyến
     [HttpGet("chi-tiet-tuyen")]
     public async Task<IActionResult> layChiTietTuyenXe([FromQuery] int id)
     {
@@ -54,6 +56,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T14.02 [API] Nhận thông tin tuyến cần lưu
     [HttpPost("luu-tuyen-xe")]
     [Authorize(Roles = "QuanTriVien")]
     public async Task<IActionResult> luuTuyenXe([FromBody] TuyenXeDto thongTin)
@@ -93,6 +96,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T14.05 [API] Nhận thông tin trạm cần lưu
     [HttpPost("luu-tram-dung")]
     [Authorize(Roles = "QuanTriVien")]
     public async Task<IActionResult> luuTramDung([FromBody] TramDungDto thongTin)
@@ -132,6 +136,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T14.12 [API] Nhận thông tin xe cần lưu
     [HttpPost("luu-xe-buyt")]
     [Authorize(Roles = "QuanTriVien")]
     public async Task<IActionResult> luuXeBuyt([FromBody] XeBuytDto thongTin)
@@ -157,6 +162,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T9.02 [API] Nhận mã QR tĩnh của xe
     [HttpGet("quet-qr-dan-xe")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> layThongTinQrDanXe([FromQuery] Guid maQrTinh)
@@ -185,6 +191,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T6.02 [API] Bắt đầu phiên
     [HttpPost("bat-dau-phien-soat-ve")]
     [Authorize(Roles = "NhanVienSoatVe,QuanTriVien")]
     public async Task<IActionResult> batDauPhienSoatVe([FromBody] BatDauPhienDto thongTin)
@@ -201,6 +208,7 @@ public class VanHanhController : ControllerBase
         }
     }
 
+    // T6.12 [API] Nhận yêu cầu kết thúc phiên
     [HttpPost("ket-thuc-phien-soat-ve")]
     [Authorize(Roles = "NhanVienSoatVe,QuanTriVien")]
     public async Task<IActionResult> ketThucPhienSoatVe([FromBody] dynamic duLieu)

@@ -78,6 +78,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
     layPhuongXa(province).then((r) => setWards(r.data ?? [])).catch(() => setWards([]));
   }, [province]);
 
+  // T1.07 [App] Lưu thông tin hành chính + CCCD
   async function save() {
     if (province && wards.length > 0 && !ward) { showToast('Vui lòng chọn phường/xã.', 'warning'); return; }
     try {
@@ -101,6 +102,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
     finally { setBusy(false); }
   }
 
+  // T1.11 [App] Gửi yêu cầu xác thực định danh
   async function verify(phuongThuc: PhuongThucXacThuc, duongDan?: string) {
     try {
       setBusy(true);
@@ -113,6 +115,7 @@ export default function HoSoCaNhan({ user, onUpdated }: { user: ThongTinNguoiDun
     finally { setBusy(false); }
   }
 
+  // T1.09 [App] Tải ảnh minh chứng
   async function uploadAndVerify(file: { uri: string; name: string; type: string }) {
     try {
       setBusy(true);

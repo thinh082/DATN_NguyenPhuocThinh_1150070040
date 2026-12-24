@@ -15,6 +15,7 @@ export default function DangKyScreen({ onBack, onRegistered }: { onBack: () => v
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // T1.01 [App] Bấm đăng ký
   async function submit() {
     if (!name.trim() || (!email.trim() && !phone.trim())) { showToast('Nhập họ tên và ít nhất email hoặc số điện thoại.', 'warning'); return; }
     if (password.length < 8) { showToast('Mật khẩu phải có ít nhất 8 ký tự.', 'warning'); return; }

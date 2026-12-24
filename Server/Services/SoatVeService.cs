@@ -260,6 +260,8 @@ public class SoatVeService : ISoatVeService
         return await traCuuKhancCap(0, thongTin);
     }
 
+    // Xử lý Tra cứu khẩn cấp
+    // T11.03 [Service] Tìm vé khi khách không mở được QR
     public async Task<dynamic> traCuuKhancCap(int userId, TraCuuKhancCapDto thongTin)
     {
         if (string.IsNullOrWhiteSpace(thongTin.cccd) && string.IsNullOrWhiteSpace(thongTin.soDienThoai))
@@ -397,6 +399,8 @@ public class SoatVeService : ISoatVeService
         };
     }
 
+    // Xử lý Xác nhận thủ công
+    // T11.06 [Service] Ghi lượt đi xác nhận thủ công
     public async Task<dynamic> xacNhanThuCong(int userId, XacNhanThuCongDto thongTin)
     {
         if (thongTin.requestId == Guid.Empty) throw new ArgumentException("Mã requestId không được để trống.");

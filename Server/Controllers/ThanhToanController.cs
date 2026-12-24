@@ -25,6 +25,7 @@ public class ThanhToanController(VnPayService vnPay) : ControllerBase
         return string.IsNullOrEmpty(ip) || ip == "0.0.0.1" ? "127.0.0.1" : ip;
     }
 
+    // T4.08 [API] Tạo link VNPAY
     [HttpPost("vnpay/tao-url")]
     [Authorize(Roles = "HanhKhach")]
     public async Task<IActionResult> TaoUrl([FromBody] TaoUrlVnPayDto dto)
@@ -40,6 +41,7 @@ public class ThanhToanController(VnPayService vnPay) : ControllerBase
     }
 
     // VNPAY goi IPN (server -> server) va doc dung ten truong RspCode/Message.
+    // T4.10 [API] VNPAY gọi về (IPN)
     [HttpGet("vnpay-ipn")]
     [AllowAnonymous]
     public async Task<IActionResult> Ipn()

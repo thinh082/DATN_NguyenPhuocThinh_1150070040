@@ -44,6 +44,7 @@ export default function HoSoHanhKhach() {
     return { duongDan: upRes.data.duongDan, tenFile: file.name };
   }
 
+  // T2.01 [App] Chọn tệp minh chứng ưu tiên
   async function chonTepMinhChung() {
     try {
       setUploading(true);
@@ -74,6 +75,7 @@ export default function HoSoHanhKhach() {
     }
   }
 
+  // T2.02 [App] Nộp hồ sơ ưu tiên
   async function submit() {
     if (!group || !proof.trim()) {
       showToast('Chọn nhóm ưu tiên và cung cấp tài liệu minh chứng (tải tệp hoặc nhập URL).', 'warning');

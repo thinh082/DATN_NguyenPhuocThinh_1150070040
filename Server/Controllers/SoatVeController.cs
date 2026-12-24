@@ -29,6 +29,7 @@ public class SoatVeController : ControllerBase
         _sync = sync;
     }
 
+    // T7.04 [API] Nhận sự kiện
     [HttpPost("dong-bo-su-kien")]
     public async Task<IActionResult> dongBoSuKien([FromBody] DongBoSuKienOfflineDto item)
     {
@@ -61,6 +62,7 @@ public class SoatVeController : ControllerBase
         return Ok(KetQuaPhanHoi.ThanhCong(new { thietBis = devices, chuyenXes = trips }, "Dữ liệu chuẩn bị phiên soát vé"));
     }
 
+    // T6.05 [API] Đóng gói vé, khóa công khai, bí mật TOTP
     [HttpGet("goi-kiem-tra")]
     public async Task<IActionResult> goiKiemTra([FromQuery] Guid phienId)
     {
@@ -131,6 +133,7 @@ public class SoatVeController : ControllerBase
         }
     }
 
+    // T11.02 [API] Nhận yêu cầu tra cứu khẩn cấp
     [HttpPost("tra-cuu-khan-cap")]
     public async Task<IActionResult> traCuuKhancCap([FromBody] TraCuuKhancCapDto thongTin)
     {
@@ -158,6 +161,7 @@ public class SoatVeController : ControllerBase
         }
     }
 
+    // T11.05 [API] Nhận xác nhận thủ công
     [HttpPost("xac-nhan-thu-cong")]
     public async Task<IActionResult> xacNhanThuCong([FromBody] XacNhanThuCongDto thongTin)
     {

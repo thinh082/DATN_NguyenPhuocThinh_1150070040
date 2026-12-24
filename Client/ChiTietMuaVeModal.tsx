@@ -90,6 +90,7 @@ function NoiDung({ bieuGia, onClose, onXacNhan }: Omit<Props, 'bieuGia'> & { bie
   const [lanThu, setLanThu] = useState(0);
   const [lanTinh, setLanTinh] = useState(0);
 
+  // T8.01 [App] Tải danh sách trạm lên, trạm xuống của tuyến
   useEffect(() => {
     let huy = false;
     layMocChang(bieuGia.tuyenXeId)
@@ -107,6 +108,7 @@ function NoiDung({ bieuGia, onClose, onXacNhan }: Omit<Props, 'bieuGia'> & { bie
     return () => { huy = true; };
   }, [bieuGia, lanThu]);
 
+  // T8.04 [App] Chọn trạm xong thì hỏi giá
   useEffect(() => {
     if (!bieuGia.coGiaChang || loTrinhId == null || tu == null || den == null) return;
     let huy = false;

@@ -181,6 +181,8 @@ export default function App() {
     return () => clearInterval(timer);
   }, [manHinhCon, veChon]);
 
+  // Xử lý Đăng nhập
+  // T1.04 [App] Đăng nhập
   const xuLyDangNhap = async () => {
     try {
       setDangTai(true);
@@ -260,6 +262,7 @@ export default function App() {
     }
   };
 
+  // T3.01 [App] Mở ví thẻ miễn phí, lưu thẻ vào máy. Tạo QR: HT.07
   const moViMienPhi = async () => {
     setChonViVisible(false);
     setXeDaNhanDien(null);
@@ -293,6 +296,7 @@ export default function App() {
     }
   };
 
+  // T9.04 [App] Tuyến miễn phí: mở thẻ. Tuyến có phí: hiện giá vé
   const xuLyXeDaNhanDien = async (duLieu: any) => {
     const chuyen = duLieu?.chuyenXeHienTai;
     if (!chuyen) { setManHinhCon('trangChu'); return; }
@@ -312,6 +316,7 @@ export default function App() {
     }
   };
 
+  // T4.01 [App] Chọn vé, tạo đơn
   const xuLyBatDauMuaVe = async (giaVeId: number, tenLoaiVe?: string, tenTuyen?: string, chang?: ChangDaChon) => {
     if (!nguoiDungHienTai) return;
     if (cheDoKetNoi === 'Offline') {

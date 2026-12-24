@@ -43,6 +43,8 @@ public partial class VeService
         return tinhDieuKienHuy(row.Ve, row.DaDi, DateTime.UtcNow);
     }
 
+    // Xử lý Hủy vé
+    // T5.03 [Service] Kiểm điều kiện, khóa vé, tạo YeuCauHuyVe
     public async Task<dynamic> huyVe(int nguoiDungId, HuyVeDto thongTin)
     {
         var nganHang = thongTin.nganHang?.Trim() ?? "";

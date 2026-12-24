@@ -59,6 +59,8 @@ public partial class AdminController
     [HttpPost("yeu-cau-hoan-tien/{id:long}/tu-choi")]
     public Task<IActionResult> TuChoiHoanTien(long id, [FromBody] XuLyHoanTienDto dto) => XuLyHoanTien(id, dto, false);
 
+    // Xử lý Hoàn tiền
+    // T5.05 [API] Xác nhận đã hoàn / từ chối
     private async Task<IActionResult> XuLyHoanTien(long id, XuLyHoanTienDto dto, bool daHoan)
     {
         if (!int.TryParse(User.FindFirst("id")?.Value, out var adminId)) return Forbid();
