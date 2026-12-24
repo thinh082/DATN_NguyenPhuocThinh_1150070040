@@ -1073,9 +1073,32 @@ function Login({ onLogin }: { onLogin: (name: string) => void }) {
   );
 }
 
+// T17.04 [Web Admin] Khung hiện số miễn phí / tốn tiền kèm tỷ lệ
+function FreePaidRow({ label, unit, free, paid }: { label: string; unit: string; free?: number; paid?: number }) {
+  const total = (free ?? 0) + (paid ?? 0);
+  const percent = total ? Math.round(((free ?? 0) / total) * 100) : 0;
+  return (
+    <div className="free-paid">
+      <div className="free-paid-head">
+        <strong>{label}</strong>
+        <span>Tổng {free === undefined ? '—' : total} {unit}</span>
+      </div>
+      <div className="free-paid-bar" role="img" aria-label={`${label}: ${free ?? 0} miễn phí, ${paid ?? 0} tốn tiền`}>
+        {!!free && <div className="free" style={{ flex: free }} />}
+        {!!paid && <div className="paid" style={{ flex: paid }} />}
+      </div>
+      <div className="free-paid-legend">
+        <span><i className="free" /> Miễn phí <b>{free ?? '—'}</b>{total > 0 && ` (${percent}%)`}</span>
+        <span><i className="paid" /> Tốn tiền <b>{paid ?? '—'}</b>{total > 0 && ` (${100 - percent}%)`}</span>
+      </div>
+    </div>
+  );
+}
+
 // T16.01 [Web Admin] Trang Tổng quan, biểu đồ
 function Dashboard({ go }: { go: (p: Page) => void }) {
   const [data, setData] = useState<Row | null>(null);
+  const [veMienPhi, setVeMienPhi] = useState<Row | null>(null);
   const [routes, setRoutes] = useState<Row[]>([]);
   const [tuyens, setTuyens] = useState<Row[]>([]);
   const [alerts, setAlerts] = useState<Row[]>([]);
@@ -1098,16 +1121,19 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
       }
       const query = `?tuNgay=${encodeURIComponent(tuNgay)}${tuyenId ? `&tuyenXeId=${tuyenId}` : ''}`;
 
-      const [a, b, c, tList] = await Promise.all([
+      // T17.01 [Web Admin] Gọi thống kê theo khoảng ngày, tuyến đang lọc
+      const [a, b, c, tList, mp] = await Promise.all([
         api<Row>(`/api/Admin/bao-cao-tong-hop${query}`),
         api<Row[]>('/api/BaoCao/luot-di-theo-tuyen'),
         api<Row[]>('/api/Admin/canh-bao'),
         api<Row[]>('/api/VanHanh/danh-sach-tuyen'),
+        api<Row>(`/api/BaoCao/ve-mien-phi${query}`),
       ]);
       setData(a);
       setRoutes(b);
       setAlerts(c);
       setTuyens(tList);
+      setVeMienPhi(mp);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Không tải được dữ liệu.', 'error');
     }
@@ -1254,6 +1280,23 @@ function Dashboard({ go }: { go: (p: Page) => void }) {
           </article>
         ))}
       </div>
+
+      <section className="panel free-paid-panel">
+        <div className="panel-head">
+          <div>
+            <span className="eyebrow">MIỄN PHÍ / TỐN TIỀN</span>
+            <h2>Thống kê vé miễn phí</h2>
+            <p>
+              Miễn phí là khách trả 0đ.
+              {tuyenId && ' Thẻ miễn phí dùng chung nhiều tuyến nên khi lọc tuyến chỉ tính ở lượt đi.'}
+            </p>
+          </div>
+        </div>
+        <div className="free-paid-grid">
+          <FreePaidRow label="Lượt đi" unit="lượt" free={veMienPhi?.luotDiMienPhi} paid={veMienPhi?.luotDiTonTien} />
+          <FreePaidRow label="Vé đã phát hành" unit="vé" free={veMienPhi?.veMienPhi} paid={veMienPhi?.veTonTien} />
+        </div>
+      </section>
 
       <div className="main-grid">
         <section className="panel route-panel">

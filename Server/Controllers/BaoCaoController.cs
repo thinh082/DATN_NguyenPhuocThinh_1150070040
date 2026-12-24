@@ -70,4 +70,23 @@ public class BaoCaoController : ControllerBase
             return Ok(KetQuaPhanHoi.LoiHeThong(ex));
         }
     }
+
+    // T17.02 [API] Trả số lượt đi, số vé miễn phí / tốn tiền
+    [HttpGet("ve-mien-phi")]
+    public async Task<IActionResult> layThongKeVeMienPhi([FromQuery] DateTime? tuNgay, [FromQuery] DateTime? denNgay, [FromQuery] int? tuyenXeId)
+    {
+        try
+        {
+            var batDau = (tuNgay ?? DateTime.UtcNow.AddDays(-30)).ToUniversalTime();
+            var ketThuc = (denNgay ?? DateTime.UtcNow).ToUniversalTime();
+            if (ketThuc < batDau) return BadRequest(KetQuaPhanHoi.ThatBai("Khoảng ngày không hợp lệ.", 400));
+
+            var duLieu = await _baoCaoService.thongKeVeMienPhi(batDau, ketThuc, tuyenXeId);
+            return Ok(KetQuaPhanHoi.ThanhCong(duLieu, "Thống kê vé miễn phí thành công"));
+        }
+        catch (Exception ex)
+        {
+            return Ok(KetQuaPhanHoi.LoiHeThong(ex));
+        }
+    }
 }

@@ -8,6 +8,7 @@ public interface IBaoCaoService
     Task<dynamic> thongKeLuotDiTheoTuyen(DateTime tuNgay, DateTime denNgay);
     Task<dynamic> thongKeTheoNhomDoiTuong(DateTime tuNgay, DateTime denNgay);
     Task<dynamic> thongKeDoanhThu(DateTime tuNgay, DateTime denNgay);
+    Task<dynamic> thongKeVeMienPhi(DateTime tuNgay, DateTime denNgay, int? tuyenXeId);
 }
 
 public class BaoCaoService : IBaoCaoService
@@ -99,6 +100,37 @@ public class BaoCaoService : IBaoCaoService
             tongGiaGoc,
             tongTroGiaMienGiam,
             tongDoanhThuThucThu
+        };
+    }
+
+    // Xử lý Thống kê vé miễn phí
+    // T17.03 [Service] Đếm lượt đi và vé: miễn phí (khách trả 0đ) / tốn tiền
+    public async Task<dynamic> thongKeVeMienPhi(DateTime tuNgay, DateTime denNgay, int? tuyenXeId)
+    {
+        var luotDi = _context.LuotDis.AsNoTracking()
+            .Where(x => x.trangThai == "HopLe" && x.congNhanLuc >= tuNgay && x.congNhanLuc <= denNgay);
+        var ve = _context.Ves.AsNoTracking()
+            .Where(x => x.ngayPhatHanh >= tuNgay && x.ngayPhatHanh <= denNgay);
+
+        // Lọc tuyến giống báo cáo tổng hợp. Thẻ miễn phí không gắn tuyến nên lượt đi phải xét theo chuyến đã quét
+        if (tuyenXeId.HasValue)
+        {
+            luotDi = luotDi.Where(x => x.Ve.tuyenXeId == tuyenXeId || x.NhatKyQuetVe.PhienSoatVe.chuyenXe.loTrinh.tuyenXeId == tuyenXeId);
+            ve = ve.Where(x => x.tuyenXeId == tuyenXeId);
+        }
+
+        // Miễn phí = giá gốc trừ hết miễn giảm còn 0đ (thẻ miễn phí hoặc vé được giảm 100%)
+        var tongLuotDi = await luotDi.CountAsync();
+        var luotDiMienPhi = await luotDi.CountAsync(x => x.Ve.chiTietDonHang.donGiaGoc <= x.Ve.chiTietDonHang.mienGiamMoiVe);
+        var tongVe = await ve.CountAsync();
+        var veMienPhi = await ve.CountAsync(x => x.chiTietDonHang.donGiaGoc <= x.chiTietDonHang.mienGiamMoiVe);
+
+        return new
+        {
+            luotDiMienPhi,
+            luotDiTonTien = tongLuotDi - luotDiMienPhi,
+            veMienPhi,
+            veTonTien = tongVe - veMienPhi
         };
     }
 }

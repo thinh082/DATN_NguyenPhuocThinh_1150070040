@@ -12,11 +12,11 @@ Báo cáo đã chốt, nếu lệch thì sửa code. Trả lời ngắn gọn, �
 | `T3.05` | đúng một bước |
 | `// HT.` | hàm dùng chung |
 
-Tên chức năng: Đăng ký, Đăng nhập (2 chỗ), Mã hóa CCCD, Xác thực định danh, Cấp thẻ miễn phí, Ký số vé, Sinh bí mật TOTP, Tạo mã QR, Thanh toán VNPAY, Hủy vé, Mở kho SQLCipher, Kiểm tra vé offline, Đồng bộ, Cảnh báo quét trùng, Kết thúc phiên soát vé, Duyệt hồ sơ ưu tiên, Hoàn tiền, Tính giá chặng, Quét QR dán xe, Tra cứu tuyến, Lịch sử lượt đi, Tra cứu khẩn cấp, Xác nhận thủ công, Khóa vé, Mở khóa vé, Nhật ký quét, Cảnh báo gian lận, Lưu tuyến xe, Lưu trạm dừng, Tạo lộ trình, Sửa lộ trình, Lưu xe buýt, Tạo chuyến xe, Lưu giá vé, Khóa tài khoản, Nhóm đối tượng, Thiết bị soát vé, Báo cáo tổng hợp, Thống kê doanh thu, Xuất Excel.
+Tên chức năng: Đăng ký, Đăng nhập (2 chỗ), Mã hóa CCCD, Xác thực định danh, Cấp thẻ miễn phí, Ký số vé, Sinh bí mật TOTP, Tạo mã QR, Thanh toán VNPAY, Hủy vé, Mở kho SQLCipher, Kiểm tra vé offline, Đồng bộ, Cảnh báo quét trùng, Kết thúc phiên soát vé, Duyệt hồ sơ ưu tiên, Hoàn tiền, Tính giá chặng, Quét QR dán xe, Tra cứu tuyến, Lịch sử lượt đi, Tra cứu khẩn cấp, Xác nhận thủ công, Khóa vé, Mở khóa vé, Nhật ký quét, Cảnh báo gian lận, Lưu tuyến xe, Lưu trạm dừng, Tạo lộ trình, Sửa lộ trình, Lưu xe buýt, Tạo chuyến xe, Lưu giá vé, Khóa tài khoản, Nhóm đối tượng, Thiết bị soát vé, Báo cáo tổng hợp, Thống kê doanh thu, Thống kê vé miễn phí, Xuất Excel.
 
 `F4` nhảy tới kết quả kế tiếp. Kết quả xếp theo file, nên đọc theo số.
 
-## 2. Các luồng (T1–T7 chính, T8–T16 mở rộng)
+## 2. Các luồng (T1–T7 chính, T8–T17 mở rộng)
 
 1. Tài khoản và định danh
 2. Hồ sơ ưu tiên
@@ -34,6 +34,7 @@ Tên chức năng: Đăng ký, Đăng nhập (2 chỗ), Mã hóa CCCD, Xác th�
 14. Quản lý tuyến, trạm, lộ trình, xe, chuyến
 15. Quản lý giá vé, tài khoản, nhóm đối tượng, thiết bị
 16. Báo cáo, xuất CSV/Excel
+17. Thống kê vé miễn phí / tốn tiền
 
 Luồng trục khi demo: **1 → 3 → 6 → 7**, rồi mở Web Admin xem nhật ký.
 
@@ -92,7 +93,7 @@ QR **không được mã hóa**. Máy soát lấy nội dung đã ký và khóa 
 
 - **Hạn thẻ miễn phí:** script `08_chinh_sach_mien_phi_tuyen.sql` đặt 31/12/2026. Chưa kiểm tra CSDL. Demo sau ngày đó thì cần gia hạn.
 - **Git:** 5 commit chưa push, cộng thay đổi chưa commit (gồm toàn bộ comment đánh dấu). `main` trên GitHub từng bị force push lùi về `fd60302` (thấy ngày 23/12), cần hỏi rõ trước khi push.
-- **Test:** app 27/27 đạt. Server lần chạy trong phiên Devin đạt 194/196, chưa chạy lại.
+- **Test:** app 27/27 đạt. Server 197/197 đạt (chạy lại 24/12/2026).
 - **Khóa ký ECDSA** từng lộ một phần trong chat: tạo cặp khóa mới sau bảo vệ.
 
 ## 9. Bảng mã đầy đủ
@@ -241,6 +242,10 @@ QR **không được mã hóa**. Máy soát lấy nội dung đã ký và khóa 
 | `T16.11` | `AdminController.cs` | [API] Xuất CSV |
 | `T16.12` | `AdminController.cs` | [API] Xuất Excel |
 | `T16.13` | `XlsxWriter.cs` | [Service] Tạo file .xlsx |
+| `T17.01` | `main.tsx` | [Web Admin] Gọi thống kê theo khoảng ngày, tuyến đang lọc |
+| `T17.02` | `BaoCaoController.cs` | [API] Trả số lượt đi, số vé miễn phí / tốn tiền |
+| `T17.03` | `BaoCaoService.cs` | [Service] Đếm lượt đi và vé: miễn phí (khách trả 0đ) / tốn tiền |
+| `T17.04` | `main.tsx` | [Web Admin] Khung hiện số miễn phí / tốn tiền kèm tỷ lệ |
 | `HT.01` | `VeService.cs` | Phát hành và ký vé (luồng 3, 4) |
 | `HT.02` | `MatMaService.cs` | Ký ECDSA (3, 4) |
 | `HT.03` | `MatMaService.cs` | Sinh bí mật TOTP (3, 4) |

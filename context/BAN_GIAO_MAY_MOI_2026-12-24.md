@@ -96,7 +96,7 @@ Không demo VNPAY thì thêm `-KhongNgrok`. Serial điện thoại và cổng Mu
 | Gõ (`Ctrl+Shift+F`) | Ra |
 |---|---|
 | `// Xử lý Ký số vé` | một chức năng |
-| `// T1.` … `// T16.` | cả luồng |
+| `// T1.` … `// T17.` | cả luồng |
 | `// T3.05` | một bước |
 | `// HT.` | hàm dùng chung |
 

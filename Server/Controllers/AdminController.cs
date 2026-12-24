@@ -105,7 +105,8 @@ public partial class AdminController(SmartBusDbContext db, ICacheService? cache 
             doanhThuMock = totalDoanhThu,
             soTienTroGia = totalTroGia,
             canhBaoMoi,
-            hoSoChoDuyet
+            hoSoChoDuyet,
+            chuyenDangChay = await db.ChuyenXes.CountAsync(x => x.trangThai == "DangChay")
         }));
     }
 
